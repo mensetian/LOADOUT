@@ -40,6 +40,10 @@ Decisiones de diseño que marcan el carácter del proyecto:
   entrenado nunca: qué movimientos, cuántas series y cuántas reps (el peso sale de tu
   última vez). Se arman en la pestaña **RUTINAS** con las mismas tarjetas de CAPTURAR:
   plegables, con autocompletado, y se reordenan manteniendo presionada una plegada.
+- **Lo de hoy como rutina** — si al finalizar la sesión cambiaste la rutina (otro orden,
+  otros movimientos o más/menos series; las reps no cuentan), el aviso de guardado trae
+  **GUARDAR COMO RUTINA**: con el nombre puesto reemplaza su plan; cambiándolo, guarda una
+  nueva. Si se te pasó, la tarjeta de la rutina en RUTINAS ofrece **Usar la última sesión**.
 - **Cargar rutina anterior** — precarga los ejercicios de tu última sesión con ese
   nombre, con los pesos/reps previos como referencia.
 - **Limpiar** — vacía los movimientos de la sesión en curso.

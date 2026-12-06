@@ -26,8 +26,15 @@ function renderRoutines() {
   root.innerHTML = items.map(r => {
     const plan = r.planned ? planFor(r.name) : null;
     const moves = plan ? (plan.exercises || []).map(e => e.name).join(' · ') : t('routines.noPlan');
+    // Si la entrenaste distinta DESPUÉS de tocar el plan por última vez (y no la
+    // guardaste al finalizar), se ofrece pasarla al plan. Lo anterior a esa
+    // edición no cuenta: el plan ya es lo que decidiste.
+    const last = plan ? lastSessionByRoutine(r.name) : null;
+    const fromLast = last && (last.updatedAt || `${last.date}T23:59`) > (plan.updatedAt || '')
+      && !sameStructure(planFromSession(last.exercises), plan.exercises);
     const actions = plan
-      ? `<button class="secondary-button" data-edit="${escapeHtml(r.name)}">${t('routines.edit')}</button>`
+      ? (fromLast ? `<button class="secondary-button" data-update="${escapeHtml(r.name)}">${t('routines.updateFromLast')}</button>` : '')
+        + `<button class="secondary-button" data-edit="${escapeHtml(r.name)}">${t('routines.edit')}</button>`
         + `<button class="secondary-button danger-btn" data-del="${escapeHtml(plan.id)}">${t('routines.delete')}</button>`
       : `<button class="secondary-button" data-from="${escapeHtml(r.name)}">${t('routines.createPlan')}</button>`;
     return `<div class="routine-card${plan ? ' has-plan' : ''}">`
@@ -37,6 +44,12 @@ function renderRoutines() {
       + `<div class="rc-actions">${actions}</div></div>`;
   }).join('');
   root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEditor(b.dataset.edit));
+  // De un toque, con deshacer: el plan de antes vuelve tal cual.
+  root.querySelectorAll('[data-update]').forEach(b => b.onclick = () => {
+    const plan = planFor(b.dataset.update), before = plan.exercises;
+    saveRoutinePlan(plan.name, planFromSession(lastSessionByRoutine(plan.name).exercises));
+    showToast(t('routines.updatedToast', { name: plan.name }), { action: t('toast.undo'), ms: 5000, onAction: () => saveRoutinePlan(plan.name, before) });
+  });
   root.querySelectorAll('[data-from]').forEach(b => b.onclick = () => openEditorFromHistory(b.dataset.from));
   root.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { await deleteTemplate(b.dataset.del); renderRoutines(); });
 }

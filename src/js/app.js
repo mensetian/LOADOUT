@@ -7,7 +7,7 @@ function openDialog(message, {okText='Aceptar', cancelText=null, danger=false, h
     const overlay=$('#modalOverlay'), okBtn=$('#modalOk'), cancelBtn=$('#modalCancel');
     if (html) $('#modalMessage').innerHTML = html; else $('#modalMessage').textContent = message;
     $('.modal-box', overlay).classList.toggle('is-pr', variant === 'pr');
-    okBtn.textContent = okText; okBtn.classList.toggle('is-danger', danger);
+    okBtn.textContent = okText; okBtn.classList.toggle('is-danger', danger); okBtn.disabled = false;
     cancelBtn.hidden = !cancelText; if (cancelText) cancelBtn.textContent = cancelText;
     overlay.hidden = false; document.body.classList.add('modal-open');
     const cleanup = result => {
@@ -362,6 +362,53 @@ function saveRoutinePlan(name, exercises) {
   if(existing) Object.assign(existing, {name:name.trim(), exercises, updatedAt:new Date().toISOString()});
   else templates.push(makeTemplate(name.trim(), exercises));
   saveTemplates(); window.renderConfig?.(); window.renderRoutines?.(); window.driveAutoSync?.();
+}
+// --- Lo de hoy como rutina --------------------------------------------------
+// Entrenando se ajusta la rutina (otro orden, un movimiento nuevo, una serie de
+// más) y eso es justo lo que conviene guardar. No hay botón fijo en CAPTURAR:
+// se ofrece al finalizar, y solo si cambió algo.
+// Un entrenamiento hecho plan: movimientos, orden, series y reps. Sin peso.
+const planFromSession = exercises => (exercises || [])
+  .map(e => ({ name: (e.name || '').trim(), sets: (e.sets || []).filter(s => s.reps).map(s => ({ reps: s.reps })) }))
+  .filter(e => e.name && e.sets.length);
+// Misma estructura = mismos movimientos, en el mismo orden, con las mismas
+// series. Las reps no cuentan: cambian casi siempre, y el aviso saldría en cada
+// sesión.
+const sameStructure = (a, b) => a.length === b.length
+  && a.every((e, i) => exKey(e.name) === exKey(b[i].name) && e.sets.length === (b[i].sets || []).length);
+// ¿Lo de hoy difiere de la rutina? Se compara con su plan o, si no tiene, con
+// la vez anterior que la hiciste. Una rutina sin nada con qué comparar no avisa:
+// para crearla está "Crear plan" en RUTINAS.
+function routineChanged(entry) {
+  const name = (entry.name || '').trim(); if (!name) return false;
+  const plan = planFor(name);
+  const base = plan ? plan.exercises : planFromSession(lastSessionByRoutine(name)?.exercises);
+  if (!base?.length) return false;
+  return !sameStructure(planFromSession(entry.exercises), base);
+}
+// De un toque: el nombre viene puesto. Si es el de una rutina que existe, el
+// botón dice "Reemplazar <nombre>"; cambiándolo, pasa a guardar una nueva.
+async function saveAsRoutine(entry) {
+  const exercises = planFromSession(entry.exercises); if (!exercises.length) return;
+  const html = `<span class="save-routine"><span class="save-routine-title">${escapeHtml(t('routines.saveAsTitle'))}</span>`
+    + `<input id="saveRoutineName" autocomplete="off" value="${escapeHtml(entry.name || '')}" placeholder="${escapeHtml(t('routines.namePlaceholder'))}"/>`
+    + `<small id="saveRoutineHint"></small></span>`;
+  const done = openDialog('', { html, okText: '', cancelText: t('modal.cancel') });
+  const input = $('#saveRoutineName'), ok = $('#modalOk'), hint = $('#saveRoutineHint');
+  const paint = () => {
+    const n = input.value.trim(), clash = n && planFor(n);
+    ok.textContent = clash ? t('routines.replaceOk', { name: clash.name }) : t('routines.saveNewOk');
+    ok.disabled = !n;
+    hint.textContent = t(clash ? 'routines.replaceHint' : 'routines.newHint');
+  };
+  input.oninput = paint;
+  input.onkeydown = e => { if (e.key === 'Enter' && input.value.trim()) { e.preventDefault(); ok.click(); } };
+  paint();
+  if (!(await done)) return;
+  const typed = input.value.trim(); if (!typed) return;
+  const name = planFor(typed)?.name || typed; // reemplazar no la renombra: "pecho" sigue siendo "Pecho"
+  saveRoutinePlan(name, exercises);
+  showToast(t('routines.savedToast', { name }));
 }
 // --- Primer arranque --------------------------------------------------------
 // Una app de registro vacía no explica nada por sí sola: hasta que haya algo
@@ -1186,6 +1233,7 @@ async function finishSession() {
   // de cuando editar y capturar compartían pantalla: se guarda como sesión
   // nueva en vez de sobrescribir el entrenamiento de aquel día.
   if (sessions.some(x => x.id === entry.id)) entry.id = crypto.randomUUID();
+  const changed = routineChanged(entry); // antes de guardar: después, la "vez anterior" sería esta
   const score = beatenCount(entry);
   const scoreLine = score.total ? t('session.beaten', { n: score.beaten, total: score.total }) : '';
   entry.updatedAt=new Date().toISOString(); // sella la edición para resolver conflictos al fusionar con Drive
@@ -1193,13 +1241,23 @@ async function finishSession() {
   const uploading = window.driveAutoSync?.();
   window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
   // Un guardado normal no interrumpe; un récord sí merece su momento.
-  if (prs.length) await showPRSheet(prs, score.total ? t('session.beatenSentence', { n: score.beaten, total: score.total }) : '');
-  else showToast(t('session.savedToast', { n: entry.exercises.reduce((a, e) => a + e.sets.length, 0) })
-    + (scoreLine ? ` · ${scoreLine}` : ''), { ms: scoreLine ? 4500 : 3000 });
+  // Si cambiaste la rutina, el aviso trae para guardarla y dura más: hay que
+  // leerlo y decidir. Con récord, la hoja va primero y el aviso al cerrarla.
+  const offer = changed ? { action: t('routines.saveAs'), onAction: () => saveAsRoutine(entry), ms: 8000 } : null;
+  const savedLine = t('session.savedToast', { n: entry.exercises.reduce((a, e) => a + e.sets.length, 0) });
+  if (prs.length) {
+    await showPRSheet(prs, score.total ? t('session.beatenSentence', { n: score.beaten, total: score.total }) : '');
+    if (offer) showToast(t('routines.changedToast', { name: entry.name.trim() }), offer);
+  }
+  else showToast(savedLine + (scoreLine ? ` · ${scoreLine}` : ''), offer || { ms: scoreLine ? 4500 : 3000 });
   // Se espera a la subida ANTES de decidir si hay que avisar: si acaba de
   // respaldar, no tiene sentido abrir un diálogo diciendo que no lo hizo.
   await uploading?.catch(()=>{});
-  await window.backupNagIfNeeded?.();
+  // Con la oferta de guardar la rutina en pantalla, el aviso de respaldo espera
+  // a la próxima: su ventana tapaba la franja y compartía el cuadro con la de
+  // guardar. atajo: si siempre cambiás la rutina sin guardarla, el aviso nunca
+  // sale (queda la franja roja de arriba); si pasa, encolar los diálogos.
+  if (!offer) await window.backupNagIfNeeded?.();
 }
 // --- Analítica para la barra de indicadores y récords ----------------------
 const daysAgo = key => Math.round((new Date(todayKey()+'T12:00')-new Date(key+'T12:00'))/86400000);
@@ -1911,7 +1969,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  e1rm, exKey, getLastExercise, addSet, suggestionFor, progressionFor, compareSets, beatenCount, getActive: () => activeSession, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },

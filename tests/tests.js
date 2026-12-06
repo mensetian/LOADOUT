@@ -448,6 +448,26 @@ function run(frameWindow) {
       localStorage.removeItem('loadout-rep-range');
     });
 
+    group('LO DE HOY COMO RUTINA');
+    test('el plan sale de lo hecho: orden, series y reps, sin peso', () => {
+      equal(w.planFromSession([move('Press', [[60, 10], [60, 0]]), move('Vacío', [[20, 0]])]),
+        [{ name: 'Press', sets: [{ reps: 10 }] }], 'sin reps no es serie; sin series no es movimiento');
+    });
+    test('solo avisa si cambió el orden, un movimiento o las series; no las reps', () => {
+      w.setTemplates([{ id: 'p', name: 'Pecho', exercises: [{ name: 'Press banca', sets: [{ reps: 12 }, { reps: 12 }] }, { name: 'Fondos', sets: [{ reps: 10 }] }] }]);
+      w.setSessions([]);
+      const hoy = ex => session('hoy', '2026-09-26', null, ex);
+      const igual = hoy([move('Press banca', [[60, 9], [60, 8]]), move('fondos', [[0, 7]])]);
+      igual.name = 'Pecho';
+      assert(!w.routineChanged(igual), 'otras reps y otra mayúscula: no es otra rutina');
+      const orden = hoy([move('Fondos', [[0, 7]]), move('Press banca', [[60, 9], [60, 8]])]); orden.name = 'Pecho';
+      assert(w.routineChanged(orden), 'otro orden');
+      const serie = hoy([move('Press banca', [[60, 9], [60, 8], [60, 8]]), move('Fondos', [[0, 7]])]); serie.name = 'Pecho';
+      assert(w.routineChanged(serie), 'una serie de más');
+      const nueva = hoy([move('Press banca', [[60, 9]])]); nueva.name = 'Inventada';
+      assert(!w.routineChanged(nueva), 'sin plan ni vez anterior no hay con qué comparar');
+    });
+
     group('UNIDADES (kg / lb)');
 
     test('convertir a libras y volver no pierde el valor', () => {

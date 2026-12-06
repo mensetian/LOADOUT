@@ -435,6 +435,12 @@ body.dark .summary-card.accent strong em,body.dark .summary-card.accent .delta{c
 .plan-card .set-number{display:flex;align-items:center;cursor:default}
 .plan-card .set-row .set-number::after{content:none} /* ○/✓ es "serie hecha": en un plan no hay nada hecho */
 .plan-card .set-labels{padding-top:12px}
+/* Guardar lo de hoy como rutina: nombre puesto y una línea que dice qué pasa. */
+.save-routine{display:flex;flex-direction:column;gap:10px;white-space:normal}
+.save-routine-title{font:700 18px var(--display);letter-spacing:.02em;text-transform:uppercase}
+.save-routine input{width:100%;height:var(--tap);padding:0 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);color:var(--ink);font:700 16px var(--display);letter-spacing:.02em;text-transform:uppercase;outline-color:var(--hot)}
+.save-routine small{color:var(--muted);font:10px/1.5 var(--mono)}
+#modalOk:disabled{opacity:.4;cursor:default}
 @media(max-width:720px){
   .routine-card{flex-direction:column;align-items:stretch}
   .rc-actions .secondary-button{flex:1}
