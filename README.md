@@ -37,14 +37,17 @@ Decisiones de diseño que marcan el carácter del proyecto:
   entrenaste, con hace cuánto la hiciste, cuántos movimientos tenía y cuántas veces la
   repetiste). Sigue admitiendo nombres nuevos escritos a mano.
 - **Plantillas de rutina** — un plan fijo (día A/B/C) que existe aunque no lo hayas
-  entrenado nunca. **Guardar plantilla** convierte la sesión actual en plan; al cargarla,
-  sus pesos aparecen como marca a superar. Se gestionan desde **Ajustes**.
+  entrenado nunca: qué movimientos, cuántas series y cuántas reps (el peso sale de tu
+  última vez). Se arman en la pestaña **RUTINAS** con las mismas tarjetas de CAPTURAR:
+  plegables, con autocompletado, y se reordenan manteniendo presionada una plegada.
 - **Cargar rutina anterior** — precarga los ejercicios de tu última sesión con ese
   nombre, con los pesos/reps previos como referencia.
 - **Limpiar** — vacía los movimientos de la sesión en curso.
 - **Sugerencia por serie** — la columna ANT. propone lo que hiciste en esa serie la
   última vez (o, si ese día hubo menos series, el objetivo de la fila). Tocarla —o el
   nº de serie— escribe justo esos valores; lo tecleado a mano nunca se pisa.
+  Si cambiás el peso en una serie, las de abajo que iban con ese peso proponen el
+  nuevo con las reps que hiciste (hoy 62.5×10 en la 1 → la 2 y la 3 proponen 62.5×10).
 - **Series de la última vez** — al nombrar un movimiento que ya hiciste, la tarjeta
   toma tantas series como hiciste esa vez. Cada serie nueva parte de la de arriba.
 - **Anterior** — arriba de las series, una línea dice de cuándo son los números de la

@@ -423,6 +423,31 @@ function run(frameWindow) {
       equal(r.total, 3, 'press, remo y fondos');
     });
 
+    group('SERIES DE ABAJO');
+    // Tarjeta suelta, nunca agregada a la pantalla: no toca el borrador.
+    test('el peso cambiado arriba baja con sus reps; solo reps no arrastra', () => {
+      localStorage.setItem('loadout-unit', 'kg');
+      localStorage.setItem('loadout-rep-range', '8-12');
+      const doc = frameWindow.document;
+      const card = doc.querySelector('#exerciseTemplate').content.firstElementChild.cloneNode(true);
+      card.querySelector('.exercise-name').value = 'Press banca';
+      for (let i = 0; i < 3; i++) w.addSet(card);
+      const rows = [...card.querySelectorAll('.set-row')];
+      const ref = { last: { sets: [{ weight: 60, reps: 12 }, { weight: 60, reps: 12 }, { weight: 60, reps: 12 }] }, prog: null };
+      const sg = r => { const s = w.suggestionFor(card, r, ref); return [s.w, s.reps]; };
+      const type = (r, kg, reps) => { r.querySelector('.set-weight').value = kg; r.querySelector('.set-reps').value = reps; };
+      type(rows[0], '62.5', '');
+      equal(sg(rows[1]), [62.5, 8], 'sin reps todavía: el mínimo del rango');
+      type(rows[0], '62.5', '10');
+      equal(sg(rows[1]), [62.5, 10], 'la de abajo propone lo que hiciste');
+      equal(sg(rows[2]), [62.5, 10], 'y la siguiente también');
+      type(rows[1], '62.5', '9');
+      equal(sg(rows[2]), [62.5, 9], 'manda la última serie hecha con ese peso');
+      type(rows[0], '60', '14'); type(rows[1], '', '');
+      equal(sg(rows[1]), [60, 12], 'mismo peso, otras reps: sigue la última vez');
+      localStorage.removeItem('loadout-rep-range');
+    });
+
     group('UNIDADES (kg / lb)');
 
     test('convertir a libras y volver no pierde el valor', () => {

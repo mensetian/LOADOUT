@@ -42,57 +42,131 @@ function renderRoutines() {
 }
 
 // --- Editor ------------------------------------------------------------------
-// Una fila por movimiento, con sus series como repeticiones previstas. Es un
-// editor aparte y no la tarjeta de CAPTURAR: aquella arrastra récords,
-// referencia de la última vez y el acordeón, cosas que acá no significan nada.
-function reRow(ex = { name: '', sets: [] }) {
-  const sets = (ex.sets || []).length ? ex.sets : [{ reps: 0 }];
-  return `<div class="re-move">`
-    + `<div class="re-move-head">`
-    + `<input class="re-move-name" list="exerciseNames" autocomplete="off" value="${escapeHtml(ex.name || '')}" data-i18n-placeholder="exercise.namePlaceholder" placeholder="${t('exercise.namePlaceholder')}"/>`
-    + `<button class="icon-btn re-move-del" type="button" title="${t('exercise.removeTitle')}">×</button></div>`
-    + `<div class="re-sets">${sets.map(reSet).join('')}</div>`
-    + `<button class="add-set re-set-add" type="button">${t('set.add')}</button></div>`;
-}
+// Cada movimiento es la misma tarjeta de CAPTURAR: se abre de a una, plegada
+// muestra sus series y se reordena manteniéndola presionada. Antes era una
+// ficha aparte, con otra cara y sin forma de cambiar el orden: armar el plan y
+// anotar el día parecían dos apps distintas. Lo que acá no significa nada
+// (ANT., récords, descanso) no aparece.
 // El plan guarda estructura, no progresión: qué movimientos, cuántas series y
 // con cuántas repeticiones. El peso sale del historial (la última sesión), que
 // es lo que sirve para sobrecarga progresiva; anotarlo acá solo lo dejaba
 // envejecer hasta contradecir lo que ya venías levantando.
-function reSet(s = { reps: 0 }) {
-  return `<div class="re-set">`
-    + `<span class="re-n"></span>`
-    + `<input class="re-set-r" inputmode="numeric" type="number" min="0" step="1" value="${s.reps || ''}" placeholder="${t('set.repsPlaceholder')}"/>`
-    + `<span class="re-u">${t('set.repsPlaceholder')}</span>`
-    + `<button class="remove-set re-set-del" type="button" title="${t('set.removeTitle')}">×</button></div>`;
+const reList = () => document.querySelector('#reList');
+const planCards = () => [...reList().querySelectorAll('.plan-card')];
+const CHEVRON = '<svg viewBox="0 0 12 7" aria-hidden="true"><path d="M1 6l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function planSetHtml(reps) {
+  return `<div class="set-row"><span class="set-number"></span>`
+    + `<input class="set-reps" inputmode="numeric" enterkeyhint="done" type="number" min="0" step="1" value="${reps || ''}" placeholder="${t('set.repsPlaceholder')}"/>`
+    + `<button class="remove-set" type="button" title="${t('set.removeTitle')}">×</button></div>`;
 }
-// Numera las series de cada movimiento, como en CAPTURAR.
-function numberEditorSets() {
-  document.querySelectorAll('#reList .re-move').forEach(m => {
-    m.querySelectorAll('.re-n').forEach((n, i) => { n.textContent = String(i + 1).padStart(2, '0'); });
+function planCardHtml(ex) {
+  const sets = (ex.sets || []).length ? ex.sets : [{ reps: 0 }];
+  return `<article class="exercise-card plan-card">`
+    + `<div class="exercise-head"><div><div class="ex-namewrap">`
+    + `<input class="exercise-name" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" value="${escapeHtml(ex.name || '')}" placeholder="${t('exercise.namePlaceholder')}"/>`
+    + `<div class="ac-panel" role="listbox" hidden></div></div><p class="exercise-summary" hidden></p></div>`
+    + `<button class="collapse-exercise" type="button">${CHEVRON}</button></div>`
+    + `<div class="card-body"><div class="card-body-in"><div class="sets">`
+    + `<div class="set-labels"><span>${t('set.label.set')}</span><span>${t('set.label.reps')}</span></div>`
+    + `<div class="set-rows">${sets.map(s => planSetHtml(s.reps)).join('')}</div></div>`
+    + `<div class="card-foot"><button class="add-set" type="button">${t('set.add')}</button>`
+    + `<button class="remove-exercise" type="button">${t('exercise.remove')}</button></div></div></div></article>`;
+}
+// Plegada se lee como en CAPTURAR: "×12 · ×12 · ×10".
+function planSummary(card) {
+  const reps = [...card.querySelectorAll('.set-reps')].map(i => num(i.value)).filter(Boolean);
+  return reps.length ? reps.map(r => pairLabel(0, r)).join(' · ') : t('exercise.noSets');
+}
+function planCollapse(card, collapsed) {
+  card.classList.toggle('is-collapsed', collapsed);
+  const summary = card.querySelector('.exercise-summary');
+  summary.hidden = !collapsed;
+  if (collapsed) summary.textContent = planSummary(card);
+  const btn = card.querySelector('.collapse-exercise'), label = t(collapsed ? 'exercise.expand' : 'exercise.collapse');
+  btn.title = label; btn.setAttribute('aria-label', label);
+}
+// Uno abierto a la vez, como en CAPTURAR. `null` pliega todas.
+function planOpenOnly(card) {
+  planCards().forEach(c => planCollapse(c, c !== card));
+  paintReorderHint(reList());
+}
+function bindPlanSets(card) {
+  card.querySelectorAll('.set-number').forEach((n, i) => { n.textContent = String(i + 1).padStart(2, '0'); });
+  card.querySelectorAll('.set-row').forEach(row => {
+    row.querySelector('.set-reps').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
+    row.querySelector('.remove-set').onclick = () => {
+      const box = row.parentElement;
+      if (box.children.length <= 1) return; // un movimiento sin series no se puede guardar
+      const after = row.nextSibling, had = row.querySelector('.set-reps').value.trim();
+      row.remove(); bindPlanSets(card);
+      if (had) showToast(t('set.removed'), { action: t('toast.undo'), ms: 5000, onAction: () => {
+        box.insertBefore(row, after?.parentElement === box ? after : null); bindPlanSets(card);
+      } });
+    };
   });
 }
-function bindEditorRows() {
-  const list = document.querySelector('#reList');
-  numberEditorSets();
-  list.querySelectorAll('.re-move-del').forEach(b => b.onclick = () => { b.closest('.re-move').remove(); });
-  list.querySelectorAll('.re-set-add').forEach(b => b.onclick = () => {
-    b.previousElementSibling.insertAdjacentHTML('beforeend', reSet());
-    bindEditorRows();
+// Nombrar un movimiento que ya hiciste trae tus series de la última vez, como
+// en CAPTURAR. Solo si todavía no escribiste reps: lo tecleado siempre manda.
+function planFromLast(card) {
+  const name = card.querySelector('.exercise-name').value, key = exKey(name);
+  if (!key || card.dataset.sizedFor === key) return;
+  card.dataset.sizedFor = key;
+  if ([...card.querySelectorAll('.set-reps')].some(i => i.value.trim())) return;
+  const sets = getLastExercise(name)?.sets;
+  if (!sets?.length) return;
+  card.querySelector('.set-rows').innerHTML = sets.map(s => planSetHtml(s.reps)).join('');
+  bindPlanSets(card);
+}
+function addPlanCard(ex = { name: '', sets: [] }) {
+  reList().insertAdjacentHTML('beforeend', planCardHtml(ex));
+  const card = reList().lastElementChild, name = card.querySelector('.exercise-name');
+  card.dataset.sizedFor = exKey(ex.name || '');
+  bindPlanSets(card);
+  const ac = nameAutocomplete(name, card.querySelector('.ac-panel'), () => planFromLast(card));
+  name.oninput = ac.render;
+  name.onblur = () => { planFromLast(card); ac.hide(); };
+  // La serie nueva copia las reps de la de arriba: casi siempre es otra igual.
+  card.querySelector('.add-set').onclick = () => {
+    const last = [...card.querySelectorAll('.set-reps')].at(-1);
+    card.querySelector('.set-rows').insertAdjacentHTML('beforeend', planSetHtml(num(last?.value)));
+    bindPlanSets(card);
+  };
+  card.querySelector('.remove-exercise').onclick = () => {
+    const after = card.nextSibling, label = name.value.trim();
+    card.remove(); paintReorderHint(reList());
+    showToast(label ? t('exercise.removedNamed', { name: label }) : t('exercise.removed'), { action: t('toast.undo'), ms: 5000, onAction: () => {
+      reList().insertBefore(card, after?.parentElement === reList() ? after : null);
+      planOpenOnly(card);
+    } });
+  };
+  card.querySelector('.collapse-exercise').onclick = e => {
+    e.stopPropagation();
+    if (card.classList.contains('is-collapsed')) planOpenOnly(card); else planOpenOnly(null);
+  };
+  const justDropped = enableReorder(card, reList());
+  card.addEventListener('click', e => {
+    if (!card.classList.contains('is-collapsed') || justDropped()) return;
+    if (e.target.closest('.collapse-exercise, .remove-exercise')) return;
+    planOpenOnly(card);
   });
-  list.querySelectorAll('.re-set-del').forEach(b => b.onclick = () => {
-    const row = b.closest('.re-set'), box = row.parentElement;
-    // Un movimiento sin ninguna serie no se puede guardar: dejamos siempre una.
-    if (box.children.length > 1) { row.remove(); numberEditorSets(); }
-  });
+  planCollapse(card, true);
+  return card;
+}
+// Con un solo movimiento se abre para escribir; con varios queda la lista
+// plegada, que es como se lee el plan entero y se cambia el orden.
+function showEditor(name, exercises) {
+  document.querySelector('#reName').value = name;
+  reList().innerHTML = '';
+  (exercises.length ? exercises : [{ name: '', sets: [] }]).forEach(ex => addPlanCard(ex));
+  planOpenOnly(planCards().length === 1 ? planCards()[0] : null);
+  document.querySelector('#routineEditor').hidden = false;
+  document.querySelector('#routinesList').hidden = true;
 }
 function openEditor(name) {
   const plan = name ? planFor(name) : null;
   editing = plan ? { id: plan.id, name: plan.name } : { id: null, name: name || '' };
-  document.querySelector('#reName').value = editing.name;
-  document.querySelector('#reList').innerHTML = (plan?.exercises || []).map(reRow).join('') || reRow();
-  bindEditorRows();
-  document.querySelector('#routineEditor').hidden = false;
-  document.querySelector('#routinesList').hidden = true;
+  showEditor(editing.name, plan?.exercises || []);
   document.querySelector('#reName').focus();
 }
 // Crear el plan de una rutina que ya entrenaste: se precarga con lo que hiciste
@@ -100,12 +174,7 @@ function openEditor(name) {
 function openEditorFromHistory(name) {
   const prev = lastSessionByRoutine(name);
   editing = { id: null, name };
-  document.querySelector('#reName').value = name;
-  const rows = (prev?.exercises || []).map(e => reRow({ name: e.name, sets: e.sets }));
-  document.querySelector('#reList').innerHTML = rows.join('') || reRow();
-  bindEditorRows();
-  document.querySelector('#routineEditor').hidden = false;
-  document.querySelector('#routinesList').hidden = true;
+  showEditor(name, (prev?.exercises || []).map(e => ({ name: e.name, sets: e.sets })));
 }
 function closeEditor() {
   editing = null;
@@ -114,11 +183,9 @@ function closeEditor() {
   renderRoutines();
 }
 function collectEditor() {
-  return [...document.querySelectorAll('#reList .re-move')].map(m => ({
-    name: m.querySelector('.re-move-name').value.trim(),
-    sets: [...m.querySelectorAll('.re-set')].map(r => ({
-      reps: num(r.querySelector('.re-set-r').value.trim()),
-    })).filter(s => s.reps),
+  return planCards().map(c => ({
+    name: c.querySelector('.exercise-name').value.trim(),
+    sets: [...c.querySelectorAll('.set-reps')].map(i => ({ reps: num(i.value.trim()) })).filter(s => s.reps),
   })).filter(e => e.name && e.sets.length);
 }
 async function saveEditor() {
@@ -146,9 +213,12 @@ document.querySelector('#newRoutine')?.addEventListener('click', () => openEdito
 document.querySelector('#reSave')?.addEventListener('click', saveEditor);
 document.querySelector('#reCancel')?.addEventListener('click', closeEditor);
 document.querySelector('#reClose')?.addEventListener('click', closeEditor);
+// Como NUEVO MOVIMIENTO en CAPTURAR: entra abierto, pliega los demás y espera el nombre.
 document.querySelector('#reAdd')?.addEventListener('click', () => {
-  document.querySelector('#reList').insertAdjacentHTML('beforeend', reRow());
-  bindEditorRows();
+  const card = addPlanCard();
+  card.classList.add('is-new');
+  planOpenOnly(card);
+  card.querySelector('.exercise-name').focus();
 });
 document.querySelector('.tab[data-view="routines"]')?.addEventListener('click', () => { closeEditor(); });
 

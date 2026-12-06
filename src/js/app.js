@@ -640,16 +640,19 @@ function updateLast(card) {
 // 60 a 62.5 en la primera y la segunda seguía ofreciendo 60, así que el toque
 // estampaba un número que ya no vale. Solo se toca ESE peso: con 40 de
 // calentamiento y 60 de trabajo, cambiar el calentamiento no mueve el trabajo.
-// Si el peso SUBE y hay rango de reps, las reps pasan al mínimo del rango: con
-// el peso nuevo la meta es el piso (62.5×8), no las 12 que hiciste con 60.
+// Las reps viajan con el peso: si arriba hiciste 62.5×10, las de abajo proponen
+// 62.5×10, lo que acabás de demostrar con ese peso (antes seguían con las 12 de
+// la última vez, o con el mínimo del rango, y había que corregirlas a mano).
+// Mientras esa serie no tiene reps todavía, si el peso SUBE y hay rango, la
+// meta es el piso (62.5×8), no las 12 que hiciste con 60.
 function suggestionFor(card, r, ref = refFor($('.exercise-name', card).value)) {
   const rows = $$('.set-row', card), i = rows.indexOf(r);
   const moved = movedWeights(card, rows.slice(0, i), ref);
   const carry = sg => {
-    const w = moved.get(sg.w);
+    const m = moved.get(sg.w), w = m?.w;
     if (!sg.w || w == null || w === sg.w) return sg;
     const floor = w > sg.w ? repRange()?.min : null;
-    const reps = floor && sg.reps > floor ? floor : sg.reps;
+    const reps = m.reps || (floor && sg.reps > floor ? floor : sg.reps);
     return { ...sg, w, reps, was: sg.w, wasReps: sg.reps, prev: false, up: false };
   };
   const s = ref.last?.sets?.[i];
@@ -666,8 +669,9 @@ function suggestionFor(card, r, ref = refFor($('.exercise-name', card).value)) {
   const p = ref.prog;
   return carry({ ...g, prev: false, up: !!p?.w && !!r.dataset.targetFor && g.w === p.w });
 }
-// Peso de antes → peso tecleado hoy, en kg, según las filas dadas (en orden: la
-// última que tocó un peso manda, y volver a teclear el de antes lo deshace).
+// Peso de antes → { w: el tecleado hoy, en kg; reps: las tecleadas en esa fila,
+// 0 si todavía no }, según las filas dadas (en orden: la última que tocó un
+// peso manda, y volver a teclear el de antes lo deshace).
 // "El de antes" es lo que esa fila tenía propuesto sin arrastres: su serie de
 // la última vez o, si no la hubo, su objetivo.
 function movedWeights(card, rows, ref) {
@@ -680,7 +684,7 @@ function movedWeights(card, rows, ref) {
     if (!was) return;
     // Comparado en la unidad en pantalla: en lb, 132.3 es el mismo 60 kg de
     // antes aunque al pasarlo a kg dé 60.01.
-    map.set(was, num(typed) === toDisplay(was) ? was : fromDisplay(num(typed)));
+    map.set(was, { w: num(typed) === toDisplay(was) ? was : fromDisplay(num(typed)), reps: num($('.set-reps', r).value) });
   });
   return map;
 }
@@ -777,7 +781,8 @@ function addSet(card, values = {}) {
     const ref = refFor($('.exercise-name',card).value), rows = $$('.set-row',card);
     rows.slice(rows.indexOf(node) + 1).forEach(r => paintSuggestion(card, r, ref));
   };
-  wIn.addEventListener('input', () => { syncFilled(); repaintBelow(); }); rIn.addEventListener('input', syncFilled);
+  // Las reps también: viajan con el peso cambiado.
+  wIn.addEventListener('input', () => { syncFilled(); repaintBelow(); }); rIn.addEventListener('input', () => { syncFilled(); repaintBelow(); });
   // La serie cuenta como hecha cuando aparece el ✓ (el primer dígito de las
   // reps), y ahí arranca el descanso. Antes se esperaba a salir del campo, pero
   // el teclado suele quedar abierto y el descanso no arrancaba; un segundo de
@@ -819,14 +824,87 @@ function addSet(card, values = {}) {
   };
 }
 const REORDER_HINT_KEY = 'loadout-reorder-hint';
-function hintReorderDone() { localStorage.setItem(REORDER_HINT_KEY, 'off'); $('#reorderHint')?.remove(); }
-function paintReorderHint() {
-  const list = $('#exerciseList');
+// El aviso es uno solo para CAPTURAR y RUTINAS: aprendido el gesto en una, no
+// hace falta repetirlo en la otra.
+function hintReorderDone() { localStorage.setItem(REORDER_HINT_KEY, 'off'); $$('.reorder-hint').forEach(h => h.remove()); }
+function paintReorderHint(list = $('#exerciseList')) {
   if (!list) return;
-  $('#reorderHint')?.remove();
+  const id = `${list.id}Hint`;
+  document.getElementById(id)?.remove();
   if (localStorage.getItem(REORDER_HINT_KEY) === 'off') return;
   if ($$('.exercise-card.is-collapsed', list).length < 2) return;
-  list.insertAdjacentHTML('beforebegin', `<p class="reorder-hint" id="reorderHint">${t('exercise.reorderHint')}</p>`);
+  list.insertAdjacentHTML('beforebegin', `<p class="reorder-hint" id="${id}">${t('exercise.reorderHint')}</p>`);
+}
+// Reordenar sin asa: se mantiene presionada la tarjeta plegada y se arrastra,
+// el gesto de toda la vida para mover cosas en una lista. Un asa permanente
+// ocupaba pantalla siempre para algo que se usa de vez en cuando. Lo comparten
+// CAPTURAR y el editor de RUTINAS. Devuelve `justDropped()`: el clic que sigue
+// a soltar no debe abrir la tarjeta.
+function enableReorder(card, list, onDrop) {
+  let holdTimer = null, dragging = false, startY = 0, dragEndedAt = 0;
+  const cancelHold = () => { clearTimeout(holdTimer); holdTimer = null; };
+  const onMove = e => {
+    if (!dragging) { if (holdTimer && Math.abs(e.clientY - startY) > 8) cancelHold(); return; }
+    e.preventDefault();
+    const next = $$('.exercise-card', list).filter(c => c !== card)
+      .find(c => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    if (next) { if (next !== card.nextElementSibling) list.insertBefore(card, next); }
+    else if (card !== list.lastElementChild) list.append(card);
+  };
+  const blockTouch = e => { if (dragging) e.preventDefault(); };
+  // Los listeners van en window: al reinsertar la tarjeta en el DOM el navegador
+  // suelta la captura del puntero y el pointerup se perdería. Se ponen al
+  // apoyar el dedo y se sacan al soltar: antes quedaban colgados de window uno
+  // por cada tarjeta que alguna vez existió.
+  const detach = () => {
+    window.removeEventListener('touchmove', blockTouch);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+  };
+  function onUp() {
+    cancelHold(); detach();
+    if (!dragging) return;
+    dragging = false;
+    card.classList.remove('is-dragging');
+    document.body.classList.remove('is-reordering');
+    dragEndedAt = Date.now();
+    onDrop?.();
+    hintReorderDone();
+  }
+  card.addEventListener('pointerdown', e => {
+    if (!card.classList.contains('is-collapsed')) return;
+    if (e.target.closest('button, input')) return;
+    startY = e.clientY;
+    detach();
+    window.addEventListener('touchmove', blockTouch, { passive: false });
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    holdTimer = setTimeout(() => {
+      dragging = true;
+      card.classList.add('is-dragging');
+      document.body.classList.add('is-reordering'); // congela el scroll mientras dura
+      if (localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate?.(15);
+    }, 320);
+  });
+  return () => Date.now() - dragEndedAt < 300;
+}
+// Autocompletado propio de nombres de movimiento (reemplaza el datalist nativo,
+// de estilo pobre). Lo comparten CAPTURAR y el editor de RUTINAS.
+function nameAutocomplete(input, panel, onPick) {
+  const hide = () => { panel.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  const render = () => {
+    const term = input.value.trim().toLowerCase();
+    const items = exerciseNames().filter(n => n.toLowerCase().includes(term)).slice(0, 8);
+    if (!items.length || (items.length === 1 && items[0].toLowerCase() === term)) { hide(); return; }
+    panel.innerHTML = items.map(n => `<button type="button" class="ac-option" role="option">${escapeHtml(n)}</button>`).join('');
+    $$('.ac-option', panel).forEach(b => b.onclick = () => { input.value = b.textContent; hide(); onPick(); });
+    panel.hidden = false; input.setAttribute('aria-expanded', 'true');
+  };
+  input.addEventListener('focus', render);
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  return { render, hide: () => setTimeout(hide, 150) }; // el clic en una opción llega después del blur
 }
 function refreshSetNumbers(card) { $$('.set-number',card).forEach((n,i)=>n.textContent=`${String(i+1).padStart(2,'0')}`); }
 // Estados derivados de los datos, nunca marcados a mano: `is-ready` (todas las
@@ -930,20 +1008,10 @@ function addExercise(data = {}) {
   $$('.set-labels span',card).forEach((el,i)=>{ el.textContent = [t('set.label.set'),t('set.label.prev'),t('set.label.load',{unit:unitLabel().toUpperCase()}),t('set.label.reps'),''][i] ?? ''; });
   $('.add-set',card).textContent = t('set.add');
   (data.sets?.length ? data.sets : [{}]).forEach(s=>addSet(card,s));
-  // Autocompletado propio de nombres (reemplaza el datalist nativo, de estilo pobre).
-  const nameInput = $('.exercise-name',card), acPanel = $('.ac-panel',card);
-  const renderAc = () => {
-    const term = nameInput.value.trim().toLowerCase();
-    const items = exerciseNames().filter(n => n.toLowerCase().includes(term)).slice(0,8);
-    if (!items.length || (items.length===1 && items[0].toLowerCase()===term)) { acPanel.hidden=true; nameInput.setAttribute('aria-expanded','false'); return; }
-    acPanel.innerHTML = items.map(n=>`<button type="button" class="ac-option" role="option">${escapeHtml(n)}</button>`).join('');
-    $$('.ac-option',acPanel).forEach(b=>b.onclick=()=>{ nameInput.value=b.textContent; acPanel.hidden=true; nameInput.setAttribute('aria-expanded','false'); updateLast(card); matchLastSetCount(card); saveDraft(); });
-    acPanel.hidden=false; nameInput.setAttribute('aria-expanded','true');
-  };
-  nameInput.oninput = () => { updateLast(card); renderAc(); };
-  nameInput.onfocus = renderAc;
-  nameInput.onblur = () => { updateLast(card); matchLastSetCount(card); saveDraft(); setTimeout(()=>{ acPanel.hidden=true; nameInput.setAttribute('aria-expanded','false'); }, 150); };
-  nameInput.onkeydown = e => { if (e.key==='Escape') { acPanel.hidden=true; nameInput.setAttribute('aria-expanded','false'); } };
+  const nameInput = $('.exercise-name',card);
+  const ac = nameAutocomplete(nameInput, $('.ac-panel',card), () => { updateLast(card); matchLastSetCount(card); saveDraft(); });
+  nameInput.oninput = () => { updateLast(card); ac.render(); };
+  nameInput.onblur = () => { updateLast(card); matchLastSetCount(card); saveDraft(); ac.hide(); };
   // La serie nueva llega VACIA, con la anterior de objetivo: agregarla no es
   // haberla hecho. Se confirma con un toque en su numero, como todas las demas.
   $('.add-set',card).onclick = () => {
@@ -985,54 +1053,13 @@ function addExercise(data = {}) {
     openOnly(next); saveDraft();
     setTimeout(() => next.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }), reducedMotion() ? 0 : 240);
   };
-  // Reordenar sin asa: se mantiene presionada la tarjeta plegada y se arrastra,
-  // el gesto de toda la vida para mover cosas en una lista. Un asa permanente
-  // ocupaba pantalla siempre para algo que se usa de vez en cuando.
-  let holdTimer = null, dragging = false, startY = 0, dragEndedAt = 0;
-  const cancelHold = () => { clearTimeout(holdTimer); holdTimer = null; };
-  card.addEventListener('pointerdown', e => {
-    if (!card.classList.contains('is-collapsed')) return;
-    if (e.target.closest('button, input')) return;
-    startY = e.clientY;
-    holdTimer = setTimeout(() => {
-      dragging = true;
-      card.classList.add('is-dragging');
-      document.body.classList.add('is-reordering'); // congela el scroll mientras dura
-      if (localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate?.(15);
-    }, 320);
-  });
-  // Los listeners van en window: al reinsertar la tarjeta en el DOM el navegador
-  // suelta la captura del puntero y el pointerup se perdería.
-  const onMove = e => {
-    if (!dragging) { if (holdTimer && Math.abs(e.clientY - startY) > 8) cancelHold(); return; }
-    e.preventDefault();
-    const list = $('#exerciseList');
-    const next = $$('.exercise-card', list).filter(c => c !== card)
-      .find(c => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
-    if (next) { if (next !== card.nextElementSibling) list.insertBefore(card, next); }
-    else if (card !== list.lastElementChild) list.append(card);
-  };
-  const onUp = () => {
-    cancelHold();
-    if (!dragging) return;
-    dragging = false;
-    card.classList.remove('is-dragging');
-    document.body.classList.remove('is-reordering');
-    dragEndedAt = Date.now(); // el clic que sigue a soltar no debe abrirla
-    saveDraft();
-    hintReorderDone();
-  };
-  const blockTouch = e => { if (dragging) e.preventDefault(); };
-  window.addEventListener('touchmove', blockTouch, { passive: false });
-  window.addEventListener('pointermove', onMove, { passive: false });
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onUp);
+  const justDropped = enableReorder(card, listEl(), saveDraft);
   // Tocar la tarjeta plegada en cualquier parte la abre y pliega las demás: en
   // el gimnasio se apunta con el pulgar, apuntarle a la flecha es pedir mucho.
   card.addEventListener('click', e => {
     if (!card.classList.contains('is-collapsed')) return;
     if (e.target.closest('.collapse-exercise, .remove-exercise')) return;
-    if (Date.now() - dragEndedAt < 300) return; // acaba de soltarse tras reordenar
+    if (justDropped()) return; // acaba de soltarse tras reordenar
     openOnly(card);
     saveDraft();
   });
@@ -1884,7 +1911,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  e1rm, exKey, getLastExercise, progressionFor, compareSets, beatenCount, getActive: () => activeSession, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  e1rm, exKey, getLastExercise, addSet, suggestionFor, progressionFor, compareSets, beatenCount, getActive: () => activeSession, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
