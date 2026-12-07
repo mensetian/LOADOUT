@@ -622,3 +622,15 @@ body.modal-open{overflow:hidden}
   .text-button:hover{color:var(--hot2)}
 }
 .secondary-button:disabled,.secondary-button:disabled:hover{opacity:.4;cursor:not-allowed;border-color:var(--line);background:var(--panel2);color:var(--muted)}
+
+/* --- Etapa 3 · formulario de cardio con el estilo nuevo (solo estilo) --- */
+.cardio-form{border:0;border-radius:22px;background:var(--panel)}
+.cardio-form .section-legend{margin:0 0 6px;font:600 20px var(--display);letter-spacing:0;text-transform:none;color:var(--ink)}
+.cardio-field>span,.cardio-field-label{color:var(--muted);font:13px var(--display);letter-spacing:0;text-transform:none}
+.cardio-field input,.cardio-field textarea{min-height:50px;border-radius:14px;background:var(--bg);font:16px var(--display)}
+.cardio-field textarea{min-height:96px}
+.rpe-scale{gap:6px}
+.rpe-dot{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;font:600 15px var(--display)}
+.rpe-dot.is-active{border-color:var(--hot);background:var(--hot);color:var(--on-hot)}
+.rpe-label{font:13px var(--display)}
+.cardio-actions .primary-button{flex:1 1 100%;width:100%}
