@@ -448,6 +448,62 @@ function run(frameWindow) {
       localStorage.removeItem('loadout-rep-range');
     });
 
+    group('CARA DE LA TARJETA');
+    // Tarjeta suelta, nunca agregada a la pantalla: no toca el borrador.
+    const faceCard = (name, n) => {
+      const card = frameWindow.document.querySelector('#exerciseTemplate').content.firstElementChild.cloneNode(true);
+      card.querySelector('.exercise-name').value = name;
+      for (let i = 0; i < n; i++) w.addSet(card);
+      return [card, [...card.querySelectorAll('.set-row')]];
+    };
+    const fill = (r, kg, reps) => {
+      r.querySelector('.set-weight').value = kg; r.querySelector('.set-reps').value = reps;
+      r.classList.toggle('is-filled', !!String(reps).trim());
+    };
+    test('anillo y fila actual', () => {
+      localStorage.setItem('loadout-unit', 'kg');
+      const [card, rows] = faceCard('Press banca', 3);
+      fill(rows[0], '60', '10');
+      w.refreshReady(card);
+      equal(card.querySelector('.ex-ring-n').textContent, '1/3', 'hechas/total');
+      assert(rows[1].classList.contains('is-current'), 'la 2 es la actual');
+      assert(!rows[0].classList.contains('is-current') && !rows[2].classList.contains('is-current'), 'solo una actual');
+      equal(card.querySelector('.ex-ring').style.getPropertyValue('--v'), '33', 'progreso del anillo');
+    });
+    test('récord solo si supera, nunca con peso corporal', () => {
+      const before = w.getSessions();
+      localStorage.setItem('loadout-unit', 'kg');
+      try {
+        w.setSessions([session('vieja', '2026-01-01', null, [move('Press banca', [[60, 10]])])]);
+        const [card, rows] = faceCard('Press banca', 3);
+        fill(rows[0], '62.5', '8'); fill(rows[1], '60', '12'); fill(rows[2], '', '12');
+        w.refreshReady(card);
+        assert(rows[0].classList.contains('is-pr'), 'supera el récord');
+        assert(!rows[1].classList.contains('is-pr'), 'igualar no es récord');
+        assert(!rows[2].classList.contains('is-pr'), 'peso corporal nunca es récord');
+      } finally { w.setSessions(before); }
+    });
+    test('récord en lb', () => {
+      const before = w.getSessions(), realU = localStorage.getItem('loadout-unit');
+      localStorage.setItem('loadout-unit', 'lb');
+      try {
+        w.setSessions([session('vieja', '2026-01-01', null, [move('Press banca', [[60, 10]])])]);
+        const [card, rows] = faceCard('Press banca', 2);
+        fill(rows[0], '135', '5'); fill(rows[1], '130', '5');
+        w.refreshReady(card);
+        assert(rows[0].classList.contains('is-pr'), '135 lb son 61,2 kg');
+        assert(!rows[1].classList.contains('is-pr'), '130 lb son 59 kg');
+      } finally {
+        w.setSessions(before);
+        if (realU === null) localStorage.removeItem('loadout-unit'); else localStorage.setItem('loadout-unit', realU);
+      }
+    });
+    test('números sin cero', () => {
+      const [card] = faceCard('Press banca', 3);
+      w.refreshSetNumbers(card);
+      equal([...card.querySelectorAll('.set-number')].map(n => n.textContent), ['1', '2', '3'], 'sin cero delante');
+    });
+
     group('LO DE HOY COMO RUTINA');
     test('el plan sale de lo hecho: orden, series y reps, sin peso', () => {
       equal(w.planFromSession([move('Press', [[60, 10], [60, 0]]), move('Vacío', [[20, 0]])]),

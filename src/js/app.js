@@ -953,7 +953,7 @@ function nameAutocomplete(input, panel, onPick) {
   input.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
   return { render, hide: () => setTimeout(hide, 150) }; // el clic en una opción llega después del blur
 }
-function refreshSetNumbers(card) { $$('.set-number',card).forEach((n,i)=>n.textContent=`${String(i+1).padStart(2,'0')}`); }
+function refreshSetNumbers(card) { $$('.set-number',card).forEach((n,i)=>n.textContent=String(i+1)); }
 // Estados derivados de los datos, nunca marcados a mano: `is-ready` (todas las
 // series con valores → el botón PLEGAR se enciende) e `is-done` (alguna serie
 // con valores → el movimiento cuenta como trabajado). Sin estado manual no
@@ -962,6 +962,18 @@ function refreshReady(card) {
   const rows = $$('.set-row', card);
   card.classList.toggle('is-ready', rows.length > 0 && rows.every(r => r.classList.contains('is-filled')));
   card.classList.toggle('is-done', rows.some(r => String($('.set-weight',r).value).trim() || String($('.set-reps',r).value).trim()));
+  // Pintura derivada, sin estado propio: anillo hechas/total, la primera serie
+  // sin completar como actual y las completadas que superan el récord (en kg).
+  const done = rows.filter(r => r.classList.contains('is-filled')).length;
+  const ring = $('.ex-ring', card);
+  if (ring) {
+    ring.style.setProperty('--v', String(rows.length ? Math.round(done / rows.length * 100) : 0));
+    $('.ex-ring-n', ring).textContent = `${done}/${rows.length}`;
+  }
+  const current = rows.find(r => !r.classList.contains('is-filled'));
+  rows.forEach(r => r.classList.toggle('is-current', r === current));
+  const pr = maxWeightFor($('.exercise-name', card)?.value || '');
+  rows.forEach(r => r.classList.toggle('is-pr', pr > 0 && r.classList.contains('is-filled') && fromDisplay(num($('.set-weight', r).value)) > pr));
   if (card.classList.contains('is-ready')) paintNext(card);
 }
 const AUTOREST_KEY = 'loadout-autorest';
@@ -1969,7 +1981,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
