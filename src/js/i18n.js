@@ -535,7 +535,7 @@ const I18N = {
     'pr.title': '🏆 NEW PERSONAL RECORD',
     'pr.titleMany': '🏆 NEW PERSONAL RECORDS',
     'pr.saved': 'Workout saved.',
-    'pr.ok': "LET'S GO",
+    'pr.ok': "Let's go",
     'edit.eyebrow': 'EDITING A SAVED WORKOUT',
     'edit.cancel': 'CANCEL',
     'edit.save': 'SAVE CHANGES',
