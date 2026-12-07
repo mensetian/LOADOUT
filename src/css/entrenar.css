@@ -106,10 +106,10 @@ body.dark .set-row .set-weight,body.dark .set-row .set-reps,body.dark .set-numbe
 .sheet .routine-field{width:100%}
 .sheet .routine-panel{position:static;max-height:50vh;margin-top:8px}
 /* Entrenar fuerza: la cabecera reemplaza al título; con movimientos, lo global se esconde. */
-body.on-capture #sessionView>.section-heading,#sessionView .routine-bar{display:none}
+body.on-entrenar #sessionView>.section-heading,#sessionView .routine-bar{display:none}
 body.on-entrenar .topbar,body.on-entrenar #streakBar,body.on-entrenar #backupAlert{display:none}
 #sessionView:has(#cardioPanel:not([hidden])) .session-head :is(.date-slot,.head-count){display:none}
-body:not(.has-moves) .session-head .head-count{visibility:hidden}
+body:not(.has-moves) .session-head .head-count{display:none}
 .sheet .routine-field{flex-wrap:wrap}.sheet .routine-panel{flex-basis:100%}
 .sheet #sessionName{flex:1;min-width:0;min-height:var(--tap);padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);font:16px var(--display)}
 .sheet #sessionName:focus{outline:none;border-color:var(--hot)}
@@ -170,7 +170,9 @@ body.has-restbar .app-shell{padding-bottom:calc(var(--botnav) + var(--safe-b) + 
 /* --- Etapa 3 · Antes de empezar: el estado vacío de Entrenar (fuerza y cardio) --- */
 .home-panel,.home-title{display:none}
 body.on-entrenar:not(.has-moves) .home-panel{display:block;margin-bottom:18px}
-body.on-entrenar:not(.has-moves) .home-title{display:block;margin:0;font:600 30px/1.15 var(--display);letter-spacing:-.02em}
+body.on-entrenar:not(.has-moves) .home-title{display:block;margin:0;font:600 clamp(24px,7vw,30px)/1.15 var(--display);letter-spacing:-.02em}
+/* En cardio la lista de rutinas y «Empezar sin rutina» son de fuerza: abajo va el formulario. */
+body.on-entrenar:not(.on-capture) :is(#homeList,#onboarding,#homeFree){display:none!important}
 body.on-entrenar:not(.has-moves) #routineOpen{display:none}
 #sessionEmpty{display:none!important}
 body:not(.has-moves) #addExercise{display:none}
@@ -194,7 +196,7 @@ body:not(.has-moves) #addExercise{display:none}
 .hw-d{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px}
 .hw-d i{width:9px;height:9px;border-radius:50%;background:var(--line)}
 .hw-d.is-strength i{background:var(--hot)}.hw-d.is-cardio i{background:var(--ok)}.hw-d.is-both i{background:linear-gradient(90deg,var(--hot) 50%,var(--ok) 50%)}
-.hw-d.today{color:var(--ink);font-weight:700}.hw-d.today i{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--ink)}
+.hw-d.is-today{color:var(--ink);font-weight:700}.hw-d.is-today i{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--ink)}
 .hw-rs{margin-left:auto;white-space:nowrap}
 .hw-cv{font-size:16px;transition:transform .2s}.home-wk[aria-expanded=true] .hw-cv{transform:rotate(180deg)}
 .home-wkd{margin-top:8px;padding:16px;border-radius:18px;background:var(--panel)}
@@ -202,7 +204,7 @@ body:not(.has-moves) #addExercise{display:none}
 .hw-c{flex:1;min-width:0;min-height:var(--tap);padding:0;border:0;background:none;color:var(--muted);font:13px var(--display);cursor:pointer}
 .hw-c b{display:grid;place-items:center;width:38px;height:38px;margin:5px auto 0;border-radius:50%;background:var(--panel2);font-size:15px;font-weight:600}
 .hw-c.is-strength b,.hw-c.is-both b{background:var(--hot);color:var(--on-hot)}.hw-c.is-cardio b{background:var(--ok);color:var(--on-hot)}
-.hw-c.today{color:var(--ink);font-weight:700}.hw-c.today:not(.is-strength,.is-cardio,.is-both) b{background:none;box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink)}
+.hw-c.is-today{color:var(--ink);font-weight:700}.hw-c.is-today:not(.is-strength,.is-cardio,.is-both) b{background:none;box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink)}
 .hw-c.is-picked b{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--hot)}
 .hw-c:disabled{opacity:.45;cursor:default}
 .hw-sum{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}

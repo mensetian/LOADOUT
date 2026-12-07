@@ -1481,7 +1481,7 @@ function renderHomeWeek() {
   const box=$('#homeWeek'); if(!box) return;
   const open=box.querySelector('.home-wk')?.getAttribute('aria-expanded')==='true';
   const strip=weekStrip(), n=weekStreak(), trained=strip.filter(d=>d.trained).length;
-  const cls=d=>`${d.kind?' is-'+d.kind:''}${d.isToday?' today':''}`;
+  const cls=d=>`${d.kind?' is-'+d.kind:''}${d.isToday?' is-today':''}`;
   const dots=strip.map(d=>`<span class="hw-d${cls(d)}"><i></i>${d.letter}</span>`).join('');
   const cal=strip.map(d=>{
     const label=escapeHtml(d.isToday?t('streak.pickToday'):t('streak.pickDay',{date:dateWeekday(d.key)}));
