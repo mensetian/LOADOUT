@@ -29,7 +29,7 @@
 /* --- Filas: círculo, sugerencia, kg, reps, × --- */
 .set-labels,.set-row{display:grid;grid-template-columns:44px 64px 1fr 1fr 34px;gap:8px;align-items:center}
 .set-labels{margin:14px 0 6px;padding:0 4px;color:var(--muted);font:12px var(--display);text-transform:none}
-.set-row{margin:0 -6px 2px;padding:6px;border-radius:16px;transition:background .2s}
+.set-row{margin:0 -6px 2px;padding:4px;border:2px solid transparent;border-radius:16px;transition:background .2s}
 .set-number{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--bg);color:var(--muted);font:700 15px var(--display);cursor:pointer;transition:background .2s,color .2s}
 .set-number:hover{color:var(--ink)}
 .set-row.is-filled .set-number{background:var(--ok);color:transparent}
@@ -37,7 +37,7 @@
 .set-row.is-filled.is-pr .set-number{background:var(--gold)}
 .set-row.is-filled.is-pr .set-number::before{content:'★';color:#111}
 .set-row.is-filled{background:#132820}
-.exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current{background:#24170e;box-shadow:inset 0 0 0 2px var(--hot)}
+.exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current{background:#24170e;border-color:var(--hot)}
 .exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current .set-number{background:var(--hot);color:#111}
 /* En el editor de rutinas no hay nada "hecho" ni "actual": es un plan. */
 .plan-card .set-row.is-filled{background:none}
