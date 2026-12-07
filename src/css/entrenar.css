@@ -118,3 +118,33 @@ body.on-capture.has-moves .topbar,body.on-capture.has-moves #streakBar,body.on-c
 .sheet .routine-field{flex-wrap:wrap}.sheet .routine-panel{flex-basis:100%}
 .sheet #sessionName{flex:1;min-width:0;min-height:var(--tap);padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);font:16px var(--display)}
 .sheet #sessionName:focus{outline:none;border-color:var(--hot)}
+
+/* --- Etapa 2 · barra de abajo: descanso y Finalizar (reemplaza al cajón lateral) --- */
+.rest-bar{position:fixed;z-index:45;left:0;right:0;bottom:calc(var(--botnav) + var(--safe-b));display:none;padding:8px 12px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+body.has-restbar .rest-bar{display:block}
+.rb-row{display:flex;gap:8px;max-width:760px;margin:0 auto}
+.rest-main{--p:0;position:relative;flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:0 16px;border:0;border-radius:16px;overflow:hidden;background:var(--panel);color:var(--ink);font:500 15px var(--display);cursor:pointer}
+.rest-main::before{content:'';position:absolute;inset:0;background:color-mix(in srgb,var(--hot) 28%,transparent);transform-origin:left;transform:scaleX(var(--p));transition:transform .25s linear}
+.rest-main>*{position:relative}
+.rest-main strong{font:700 22px var(--display);font-variant-numeric:tabular-nums;color:var(--muted)}
+body.rest-running .rest-main strong{color:var(--hot)}
+.rest-bar .finish-button{flex:none;width:auto;min-height:52px;padding:0 20px;border-radius:16px;font:700 15px var(--display)}
+.rest-bar .finish-button span{margin-left:4px;font-size:inherit}
+.rest-bar .finish-button span:last-child{display:none}
+body:not(.on-capture) .rest-bar .finish-button{display:none}
+.rest-panel{max-width:760px;margin:0 auto 8px;padding:10px;border-radius:16px;background:var(--panel)}
+.rest-panel[hidden]{display:none}
+.rp-adjust,.rest-panel .rest-actions{display:flex;gap:6px}
+.rest-panel .rest-actions{margin-top:6px}
+.rest-panel button{flex:1;min-height:var(--tap);border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font:600 14px var(--display);cursor:pointer}
+.rest-panel .rp-skip{color:var(--hot);border-color:var(--hot)}
+.rest-panel .rest-actions button{color:var(--muted)}
+@keyframes rest-kick{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--hot) 70%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+.rest-bar.just-started .rest-main{animation:rest-kick .7s ease-out}
+body.has-restbar .toast{bottom:calc(var(--botnav) + var(--safe-b) + 80px)}
+body.has-restbar .app-shell{padding-bottom:calc(var(--botnav) + var(--safe-b) + 110px)}
+@media(min-width:1024px){
+  .rest-bar{left:var(--rail);bottom:0}
+  body.has-restbar .toast{bottom:92px}
+}
+@media(prefers-reduced-motion:reduce){.rest-main::before{transition:none}.rest-bar.just-started .rest-main{animation:none}}

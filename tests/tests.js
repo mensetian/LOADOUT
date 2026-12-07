@@ -525,6 +525,14 @@ function run(frameWindow) {
       });
     }
 
+    group('BARRA DE DESCANSO');
+    test('relleno según lo que falta', () => {
+      equal(w.restFill(45, 90), 0.5, 'mitad');
+      equal(w.restFill(-3, 90), 0, 'nunca negativo');
+      equal(w.restFill(100, 90), 1, 'nunca más de lleno');
+      equal(w.restFill(10, 0), 0, 'sin total');
+    });
+
     group('LO DE HOY COMO RUTINA');
     test('el plan sale de lo hecho: orden, series y reps, sin peso', () => {
       equal(w.planFromSession([move('Press', [[60, 10], [60, 0]]), move('Vacío', [[20, 0]])]),

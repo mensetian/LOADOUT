@@ -357,6 +357,9 @@ function syncChrome() {
   const onSession=!!$('#sessionView.active');
   document.body.classList.toggle('on-capture', onSession && captureMode!=='cardio' && !editingSession);
   document.body.classList.toggle('has-moves', cards().length>0);
+  // La barra de abajo: en Entrenar fuerza con movimientos, o donde sea si corre un descanso.
+  const running=document.body.classList.contains('rest-running');
+  document.body.classList.toggle('has-restbar', !editingSession && (running || (document.body.classList.contains('on-capture') && cards().length>0)));
 }
 // Cargar una plantilla llena la sesión con sus movimientos colapsados y sus
 // pesos previstos como marca a superar, igual que "cargar rutina anterior".
@@ -1700,15 +1703,18 @@ function renderProgress() {
   $$('.metric-switch button').forEach(b=>b.onclick=()=>{ progressMetric=b.dataset.metric; renderProgress(); });
 }
 // --- Temporizador de descanso ---
-let restInterval=null, restTimeout=null, restTick=null, restEnds=0, restDuration=Number(localStorage.getItem('loadout-rest-default'))||90;
+let restInterval=null, restTimeout=null, restTick=null, restEnds=0, restTotal=0, restDuration=Number(localStorage.getItem('loadout-rest-default'))||90;
 function fmtRest(s){s=Math.max(0,s);return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
+// Cuánto queda lleno el fondo de la barra (1 = recién arrancado, 0 = terminado).
+function restFill(left,total){ return total>0 ? Math.min(1,Math.max(0,left/total)) : 0; }
 function startRest(seconds=restDuration){
-  restDuration=seconds; restEnds=Date.now()+seconds*1000; clearInterval(restInterval);
-  $('#restTimer').classList.add('is-running');
+  restDuration=seconds; restTotal=seconds; restEnds=Date.now()+seconds*1000; clearInterval(restInterval);
+  $('#restTimer').classList.add('is-running'); document.body.classList.add('rest-running');
   // Pide permiso de notificaciones la primera vez: es el único aviso fiable
   // cuando la app queda en segundo plano.
   if('Notification' in window && Notification.permission==='default'){ try{ Notification.requestPermission(); }catch{} }
   restTick=()=>{const left=Math.round((restEnds-Date.now())/1000); showRest(fmtRest(left));
+    $('#restMain').style.setProperty('--p',restFill((restEnds-Date.now())/1000,restTotal));
     if(left<=0){stopRest(); beep(); if(navigator.vibrate && localStorage.getItem('loadout-vibrate')!=='off')navigator.vibrate([200,100,200]);
       if(document.hidden) notifyRestDone();}};
   restTick(); restInterval=setInterval(restTick,250);
@@ -1716,7 +1722,18 @@ function startRest(seconds=restDuration){
   // apuntado al final suele respetarse (rests < 5 min no entran en la
   // limitación fuerte). Es el aviso puntual sin necesidad de audio.
   clearTimeout(restTimeout); restTimeout=setTimeout(()=>{ if(restInterval&&restTick) restTick(); }, seconds*1000+80);
-  primeBeep(); keepAwake();
+  primeBeep(); keepAwake(); syncChrome();
+}
+// −15 s / +15 s del panel: corre el final (nunca antes de ahora) y el total.
+function adjustRest(delta){
+  if(!restInterval) return;
+  restEnds=Math.max(Date.now(),restEnds+delta*1000); restTotal=Math.max(0,restTotal+delta);
+  clearTimeout(restTimeout); restTimeout=setTimeout(()=>{ if(restInterval&&restTick) restTick(); }, restEnds-Date.now()+80);
+  restTick();
+}
+function toggleRestPanel(open){
+  const p=$('#restPanel'), next=open ?? p.hidden;
+  p.hidden=!next; $('#restMain').setAttribute('aria-expanded',String(next));
 }
 
 // --- Aviso puntual con la pantalla apagada (opcional, apagado por defecto) ---
@@ -1779,12 +1796,10 @@ document.addEventListener('visibilitychange',()=>{
   else { releaseAwake(); if(restTick) restTick(); }
 });
 // El contador queda fijo: al detener vuelve al estado en reposo mostrando la duración elegida.
-function stopRest(){clearInterval(restInterval);restInterval=null;clearTimeout(restTimeout);restTimeout=null;releaseAwake();$('#restTimer').classList.remove('is-running');showRest(fmtRest(restDuration));}
-// El panel y la pestaña muestran el mismo tiempo: siempre se escriben juntos.
-function showRest(txt){$('#restDisplay').textContent=txt;$('#restTabDisplay').textContent=txt;
-  // El número de la pestaña también se toca: que su etiqueta diga qué hará el toque.
-  // Se guarda en data-i18n-aria para que sobreviva a un cambio de idioma.
-  const tab=$('#restTab'); if(tab){ tab.dataset.i18nAria=restInterval?'rest.running':'rest.start'; tab.setAttribute('aria-label',t(tab.dataset.i18nAria)); }}
+function stopRest(){clearInterval(restInterval);restInterval=null;clearTimeout(restTimeout);restTimeout=null;releaseAwake();$('#restTimer').classList.remove('is-running');document.body.classList.remove('rest-running');$('#restMain').style.setProperty('--p',0);toggleRestPanel(false);showRest(fmtRest(restDuration));syncChrome();}
+function showRest(txt){$('#restDisplay').textContent=txt;
+  // Que la etiqueta diga qué hará el toque; en data-i18n-aria sobrevive al cambio de idioma.
+  const b=$('#restMain'); if(b){ b.dataset.i18nAria=restInterval?'rest.running':'rest.start'; b.setAttribute('aria-label',t(b.dataset.i18nAria)); }}
 // Un solo AudioContext, creado en el toque que inicia el descanso: uno nuevo al
 // vencer el timer en segundo plano nace suspendido y el pitido sale mudo — de ahí
 // venía el "a veces suena, a veces no".
@@ -1792,84 +1807,11 @@ let beepCtx=null;
 function primeBeep(){try{if(!beepCtx)beepCtx=new (window.AudioContext||window.webkitAudioContext)();if(beepCtx.state==='suspended')beepCtx.resume().catch(()=>{});}catch{}}
 function beep(){if(localStorage.getItem('loadout-sound')==='off')return;try{primeBeep();const ctx=beepCtx;if(!ctx)return;const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(.3,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.6);o.start();o.stop(ctx.currentTime+.6);}catch{}}
 $$('#restTimer [data-rest]').forEach(b=>b.onclick=()=>startRest(Number(b.dataset.rest)));
+$$('#restTimer [data-adjust]').forEach(b=>b.onclick=()=>adjustRest(Number(b.dataset.adjust)));
+$('#restSkip').onclick=()=>stopRest();
+// En reposo el toque arranca el descanso; corriendo, abre o cierra el panel.
+$('#restMain').onclick=()=>{ if(restInterval) toggleRestPanel(); else startRest(); };
 showRest(fmtRest(restDuration));
-
-// --- El contador es un cajón: siempre anclado a un borde lateral, se arrastra
-// solo en vertical y cambia de lado si lo llevas a la otra mitad de la pantalla. ---
-const REST_POS_KEY='loadout-rest-pos';
-const REST_SLIDE=240;                                      // debe coincidir con la transición del CSS
-// Alto de la barra de navegación inferior (0 en desktop, donde el rail es lateral).
-function bottomNav(){ if(window.matchMedia('(min-width:1024px)').matches) return 0; const v=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--botnav')); return (Number.isFinite(v)?v:64)+8; }
-function readRestState(){ try{ return JSON.parse(localStorage.getItem(REST_POS_KEY))||{}; }catch{ return {}; } }
-function saveRestState(s){ localStorage.setItem(REST_POS_KEY,JSON.stringify(s)); }
-(function initRest(){
-  const el=$('#restTimer'), chev=$('#restChev'), tab=$('#restTab');
-  const st=readRestState();
-  // Por defecto: anclado a la derecha, a la altura del último tercio de la pantalla.
-  let side = st.side==='left' ? 'left' : 'right';
-  let collapsed = st.collapsed!==false;                    // arranca plegado, sin tapar nada
-  let top = Number.isFinite(st.top) ? st.top : Math.round(window.innerHeight*.62);
-
-  // El alto no cambia entre estados: el tirador es tan alto como el cuerpo.
-  function clampTop(v){ const pad=8, max=window.innerHeight-el.offsetHeight-pad-bottomNav(); return Math.min(Math.max(pad,v),Math.max(pad,max)); }
-  function place(){
-    el.classList.toggle('is-collapsed',collapsed);
-    el.classList.toggle('side-right',side==='right');
-    el.classList.toggle('side-left',side==='left');
-    top=clampTop(top); el.style.top=top+'px';
-    chev.setAttribute('aria-expanded',String(!collapsed));
-    chev.dataset.i18nAria = collapsed?'rest.expand':'rest.collapse';
-    chev.setAttribute('aria-label',t(chev.dataset.i18nAria));
-  }
-  function saveRest(){ saveRestState({side,top,collapsed}); }
-  // Plegar y desplegar es un único desliz de la pieza completa: el cuerpo se
-  // esconde tras el borde y el tirador queda asomado. Nada cambia de forma.
-  function setCollapsed(next){ if(collapsed===next)return; collapsed=next; place(); saveRest(); }
-
-  place();
-  // Teclado: cada botón hace lo suyo. El puntero no puede usar `click` (la captura
-  // lo redirige al contenedor), así que se resuelve aparte, más abajo.
-  chev.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); setCollapsed(!collapsed); } });
-  tab.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); restInterval?stopRest():startRest(); } });
-
-  // Arrastre: vertical libre; cruzar la mitad de la pantalla lo cambia de lado.
-  // El toque sin arrastre se resuelve aquí y no con un `click`: al capturar el
-  // puntero el navegador dispara el click sobre el contenedor, no sobre el hijo.
-  // Plegado, el número de la pestaña es el mismo contador: tocarlo arranca o para
-  // el descanso, igual que el número grande, y la pieza no se mueve. Desplegar pasó
-  // a ser cosa de la flecha, que es lo único que sigue asomando al desplegarse.
-  let dragging=false, sx=0, sy=0, startTop=0, moved=false, onNumber=false, onHandle=false, onChev=false;
-  el.addEventListener('pointerdown',e=>{
-    if(e.target.closest('.rest-actions'))return;           // los presets funcionan normal
-    dragging=true; moved=false;
-    onChev=!!e.target.closest('.rest-chev');
-    onHandle=!onChev&&!!e.target.closest('.rest-handle');
-    onNumber=(!collapsed&&!!e.target.closest('.rest-info'))||(collapsed&&onHandle);
-    sx=e.clientX; sy=e.clientY; startTop=top; el.setPointerCapture(e.pointerId);
-    el.classList.add('dragging');
-  });
-  el.addEventListener('pointermove',e=>{
-    if(!dragging)return;
-    if(Math.hypot(e.clientX-sx,e.clientY-sy)>6) moved=true;
-    if(!moved)return;
-    top=clampTop(startTop+(e.clientY-sy)); el.style.top=top+'px';
-    if(Math.abs(e.clientX-sx)>50){
-      const want = e.clientX < window.innerWidth/2 ? 'left' : 'right';
-      if(want!==side){ side=want; place(); }
-    }
-  });
-  const endPointer=()=>{
-    if(!dragging)return; dragging=false; el.classList.remove('dragging');
-    if(moved) saveRest();
-    else if(onChev) setCollapsed(!collapsed);              // la flecha abre y cierra
-    else if(onNumber) restInterval?stopRest():startRest(); // el número, plegado o no, arranca y para
-    else if(onHandle) setCollapsed(!collapsed);
-    onHandle=onNumber=onChev=false;
-  };
-  el.addEventListener('pointerup',endPointer); el.addEventListener('pointercancel',endPointer);
-
-  window.addEventListener('resize',place);
-})();
 
 // --- Récords personales ---
 function detectPRs(entry){ return detectPRDetails(entry).map(p=>t('pr.line',p)); }
@@ -2023,7 +1965,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
