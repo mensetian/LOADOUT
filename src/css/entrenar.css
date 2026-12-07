@@ -1,0 +1,83 @@
+/* Rediseño · etapa 1: tarjetas de movimiento y filas de serie (pantalla Entrenar
+   y editor de Rutinas, que usa las mismas tarjetas). Referencia: «Entrenando» en
+   docs/rediseno/prototipo.html. Se carga después de styles.css. */
+
+.exercise-list{gap:10px}
+.exercise-card{min-width:0;padding:16px;border:0;border-radius:22px;background:var(--panel);animation:up .2s ease both;transition:box-shadow .15s ease}
+
+/* --- Cabecera: anillo, nombre, resumen --- */
+.exercise-head{align-items:center;gap:14px}
+.ex-ring{--v:0;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--hot) calc(var(--v)*1%),var(--line) 0)}
+.ex-ring-n{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--panel);color:var(--ink);font:700 13px var(--display)}
+.exercise-card.is-ready .ex-ring{background:conic-gradient(var(--ok) calc(var(--v)*1%),var(--line) 0)}
+.plan-card .ex-ring{display:none}
+.exercise-card .exercise-name{width:100%;padding:4px 0;border:0;background:transparent;color:var(--ink);font:600 19px var(--display);text-transform:none;letter-spacing:0;outline:0}
+.exercise-card .exercise-name:focus-visible{box-shadow:inset 0 -2px 0 var(--hot2)}
+.exercise-summary{margin:3px 0 0;color:var(--muted);font:14px var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exercise-card.is-collapsed{cursor:pointer}
+.exercise-card.is-collapsed .exercise-name{pointer-events:none}
+.exercise-card.is-done.is-collapsed .exercise-summary{color:var(--muted)}
+
+/* --- La última vez --- */
+.last-time{display:block;margin:12px 2px 0;color:var(--muted);font:14px/1.4 var(--display)}
+.lt-when{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt-pr{margin-left:auto;flex-shrink:0;color:var(--gold);font:600 14px var(--display);white-space:nowrap}
+.lt-up{display:inline-block;margin:6px 0 0;padding:0;background:none;color:var(--hot2);font:600 14px/1.3 var(--display)}
+.lt-up b{color:var(--hot2)}
+.lt-hint{font:13px/1.5 var(--display)}
+
+/* --- Filas: círculo, sugerencia, kg, reps, × --- */
+.set-labels,.set-row{display:grid;grid-template-columns:44px 64px 1fr 1fr 34px;gap:8px;align-items:center}
+.set-labels{margin:14px 0 6px;padding:0 4px;color:var(--muted);font:12px var(--display);text-transform:none}
+.set-row{margin:0 -6px 2px;padding:6px;border-radius:16px;transition:background .2s}
+.set-number{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--bg);color:var(--muted);font:700 15px var(--display);cursor:pointer;transition:background .2s,color .2s}
+.set-number:hover{color:var(--ink)}
+.set-row.is-filled .set-number{background:var(--ok);color:transparent}
+.set-row.is-filled .set-number::before{content:'✓';position:absolute;color:#0b1a12}
+.set-row.is-filled.is-pr .set-number{background:var(--gold)}
+.set-row.is-filled.is-pr .set-number::before{content:'★';color:#111}
+.set-row.is-filled{background:#132820}
+.exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current{background:#24170e;box-shadow:inset 0 0 0 2px var(--hot)}
+.exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current .set-number{background:var(--hot);color:#111}
+/* En el editor de rutinas no hay nada "hecho" ni "actual": es un plan. */
+.plan-card .set-row.is-filled{background:none}
+.plan-card .set-number,.plan-card .set-row.is-filled .set-number{width:auto;background:none;color:var(--muted);cursor:default}
+.plan-card .set-row .set-number::before{content:none}
+
+.set-prev{height:44px;padding:0 4px;border:1px solid transparent;border-radius:12px;background:none;color:var(--muted);font:14px/1.15 var(--display);text-align:center;overflow:hidden;cursor:default}
+.set-prev.is-action{border:1px dashed var(--line);color:var(--ink);cursor:pointer}
+.set-prev.is-action:hover{border-color:var(--hot)}
+.set-prev.is-up{color:var(--hot2)}
+
+.set-row .set-weight,.set-row .set-reps{width:100%;height:50px;padding:0 6px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);font:600 22px var(--display);text-align:center;outline:0}
+.set-row .set-weight::placeholder,.set-row .set-reps::placeholder{color:#5c6272;font:500 14px var(--display)}
+.set-row .set-weight:focus,.set-row .set-reps:focus{box-shadow:inset 0 0 0 2px var(--hot2)}
+.set-row.is-filled .set-weight,.set-row.is-filled .set-reps{background:#0f1f18}
+
+.remove-set{width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:18px;cursor:pointer}
+.remove-set:hover{color:var(--red)}
+
+/* --- Pie de tarjeta --- */
+.card-foot{margin-top:8px}
+.add-set{min-height:var(--tap);padding:0;border:0;background:transparent;color:var(--hot);font:600 15px var(--display);text-transform:none;cursor:pointer}
+.remove-exercise{min-height:var(--tap);padding:0;border:0;background:none;color:var(--muted);font:14px var(--display);text-transform:none;cursor:pointer}
+.remove-exercise:hover{color:var(--red)}
+.next-exercise{display:none;width:100%;min-height:52px;margin-top:12px;padding:0 18px;border:0;border-radius:999px;background:var(--hot);color:#111;font:700 16px var(--display);text-transform:none;letter-spacing:0;cursor:pointer}
+.exercise-card.is-ready .next-exercise{display:block}
+
+.add-exercise{width:100%;margin-top:12px;padding:16px;min-height:56px;border:2px dashed var(--line);border-radius:22px;background:transparent;color:var(--muted);font:600 16px var(--display);text-transform:none;cursor:pointer}
+.add-exercise:hover{border-color:var(--hot)}
+
+@media(max-width:410px){
+  .set-labels,.set-row{grid-template-columns:44px 56px 1fr 1fr 30px;gap:6px}
+  .remove-set{width:30px}
+}
+
+/* --- Tema claro: solo lo necesario para que se lea --- */
+body.dark .set-row.is-filled{background:#e3f5ec}
+body.dark .set-row.is-filled .set-weight,body.dark .set-row.is-filled .set-reps{background:#f3fbf7}
+body.dark .exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current{background:#fde9dc}
+body.dark .set-row .set-weight,body.dark .set-row .set-reps,body.dark .set-number{background:var(--bg)}
+body.dark .set-row .set-weight::placeholder,body.dark .set-row .set-reps::placeholder{color:#8a8f99}
+body.dark .set-row.is-filled .set-number::before{color:#fff}
+body.dark .next-exercise{color:#fff}
