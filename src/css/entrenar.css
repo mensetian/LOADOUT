@@ -226,3 +226,54 @@ body:not(.has-moves) #addExercise{display:none}
 .view .eyebrow{display:none}
 .view>.section-heading h2{margin:0;font:600 clamp(24px,7vw,30px)/1.15 var(--display);letter-spacing:-.02em;text-transform:none}
 #editView .section-heading{padding-left:0;border-left:0}
+
+/* --- Etapa 4 · Log --- */
+.filter-row{flex-wrap:wrap}
+.filter-row input,.filter-row select,.progress-picker select{min-width:0;height:48px;padding:0 14px;border:0;border-radius:14px;background:var(--panel);font:15px var(--display);text-transform:none}
+.filter-row input{flex:1 1 160px}.filter-row select{flex:0 1 auto}
+.history-month>summary{padding:12px 2px;border-bottom:0}
+.history-month>summary::before{content:'›';display:inline-block;width:14px;color:var(--hot);font:600 18px/1 var(--display);transition:transform .2s}
+.history-month[open]>summary::before{content:'›';transform:rotate(90deg)}
+.hm-name{font:600 17px var(--display);letter-spacing:0;text-transform:none}
+.history-month>summary small{font:13px var(--display)}
+.history-session{border:0;border-radius:22px}
+.history-session.is-cardio{border-left:0;box-shadow:inset 3px 0 0 var(--hot2)}
+.history-session>summary{padding:14px 18px}
+.history-session h4{font:600 17px var(--display);letter-spacing:0;text-transform:none}
+.history-session time,.hs-vol{font:13px var(--display)}
+.history-moves{margin:0 18px}
+.history-move span{font:500 15px var(--display);text-transform:none}
+.history-move small{font:13px var(--display)}
+@media(hover:hover){.history-session:hover{box-shadow:none;background:var(--panel2)}}
+@media(prefers-reduced-motion:reduce){.history-month>summary::before{transition:none}}
+
+/* --- Etapa 4 · Récords --- */
+.pr-note{font:13px/1.5 var(--display)}
+.pr-group{font:600 15px var(--display);letter-spacing:0;text-transform:none;color:var(--ink)}
+.pr-group b{color:var(--hot)}
+.pr-rows{border:0;border-radius:22px;overflow:hidden}
+.pr-row{padding:13px 16px;font:13px var(--display);font-variant-numeric:tabular-nums}
+.pr-name{font:500 15px var(--display);letter-spacing:0;text-transform:none}
+.pr-e1rm{font-weight:600}
+
+/* --- Etapa 4 · Métricas --- */
+.summary-grid{gap:10px;background:none;border:0}
+.summary-card{border-radius:22px}
+.summary-card span,.progress-stat span{font:13px var(--display);letter-spacing:0;text-transform:none}
+.summary-card small,.summary-card .delta{font:13px var(--display)}
+.progress-stat{border-top:0;border-radius:22px}
+.progress-stat strong{font:600 22px var(--display);letter-spacing:0;font-variant-numeric:tabular-nums}
+.config-legend,.section-legend{font:600 17px var(--display);letter-spacing:0;text-transform:none;color:var(--ink)}
+.metric-switch{display:inline-flex;gap:0;padding:3px;border-radius:999px;background:var(--panel)}
+.metric-switch button{min-height:var(--tap);padding:0 16px;border:0;border-radius:999px;background:none;color:var(--muted);font:500 15px var(--display);letter-spacing:0;text-transform:none}
+.metric-switch button.is-active{border:0;background:var(--panel2);color:var(--ink)}
+.recent-table{border:0;border-radius:22px;overflow:hidden}
+.recent-row{padding:12px 16px;font:13px var(--display)}
+.recent-row.head{font-size:13px;letter-spacing:0;text-transform:none}
+.progress-picker{border:0;border-radius:22px}
+.progress-picker label{font:13px var(--display)}
+.progress-picker select{background:var(--panel2)}
+.chart-card{border:0;border-radius:22px}
+.chart-card h3{font:600 20px var(--display);text-transform:none}
+.chart-card p{font:13px var(--display);text-transform:none}
+.bar-value,.bar-label{font:13px var(--display)}
