@@ -254,7 +254,7 @@ body:not(.has-moves) #addExercise{display:none}
 .pr-rows{border:0;border-radius:22px;overflow:hidden}
 .pr-row{padding:13px 16px;font:13px var(--display);font-variant-numeric:tabular-nums}
 .pr-name{font:500 15px var(--display);letter-spacing:0;text-transform:none}
-.pr-e1rm{font-weight:600}
+.pr-list .pr-e1rm{font-weight:600;text-transform:none;letter-spacing:0}
 
 /* --- Etapa 4 · Métricas --- */
 .summary-grid{gap:10px;background:none;border:0}
