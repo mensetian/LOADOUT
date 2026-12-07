@@ -777,6 +777,16 @@ function run(frameWindow) {
     } finally {
       if (hadPick === undefined) delete active._datePicked; else active._datePicked = hadPick;
     }
+
+    group('ANTES DE EMPEZAR');
+    test('separa plantillas de recientes y corta recientes en 5', () => {
+      const e = [{name:'A',planned:true},{name:'B',planned:false},{name:'C',planned:false},{name:'D',planned:false},{name:'E',planned:false},{name:'F',planned:false},{name:'G',planned:false}];
+      const r = w.homeLists(e, 5);
+      equal(r.plans.map(x=>x.name).join(), 'A');
+      equal(r.recent.map(x=>x.name).join(), 'B,C,D,E,F');
+      equal(r.more, true);
+      equal(w.homeLists([], 5).more, false);
+    });
   } finally {
     w.setSessions(realSessions);
     w.setTemplates(realTemplates);

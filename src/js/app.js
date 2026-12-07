@@ -287,6 +287,29 @@ function renderRoutinePanel(filter='') {
   panel.innerHTML=items.map(r=>`<button type="button" class="routine-option" role="option" data-name="${escapeHtml(r.name)}"><span class="routine-option-name">${escapeHtml(r.name)}</span><span class="routine-option-meta">${routineMeta(r)}</span></button>`).join('');
   $$('.routine-option',panel).forEach(b=>b.onclick=()=>openRoutine(b.dataset.name));
 }
+// «Antes de empezar»: las plantillas van todas (son pocas y elegidas); de las
+// recientes, solo las primeras `max`. El resto queda en la hoja de rutina.
+function homeLists(entries, max=5) {
+  const plans=entries.filter(r=>r.planned), rest=entries.filter(r=>!r.planned);
+  return {plans, recent:rest.slice(0,max), more:rest.length>max};
+}
+function renderHome() {
+  const box=$('#homeList'); if(!box) return;
+  const {plans,recent,more}=homeLists(routineEntries(''));
+  const opt=r=>{ const meta=routineMeta(r);
+    return `<button type="button" class="home-opt" data-name="${escapeHtml(r.name)}"><span class="home-opt-name">${escapeHtml(r.name)}${meta?`<small>${meta}</small>`:''}</span><span class="home-go" aria-hidden="true">▸</span></button>`; };
+  const block=(key,list)=>list.length?`<p class="home-lab">${t(key)}</p><div class="home-rl">${list.map(opt).join('')}</div>`:'';
+  box.innerHTML=block('home.plans',plans)+block('home.recent',recent)
+    +(more?`<button type="button" class="home-all" id="homeAll">${t('home.all')}</button>`:'');
+  $$('.home-opt',box).forEach(b=>b.onclick=()=>openRoutine(b.dataset.name));
+  const all=$('#homeAll'); if(all) all.onclick=openRoutineSheet;
+  // Sin nada que elegir, la ayuda de primeros pasos ocupa el lugar de las listas.
+  const empty=!plans.length && !recent.length;
+  box.hidden=empty;
+  const ob=$('#onboarding'); if(ob) ob.hidden=!empty;
+  $$('#homeSeg button').forEach(b=>{ const on=b.dataset.mode===captureMode;
+    b.classList.toggle('is-active',on); b.setAttribute('aria-pressed',on); });
+}
 // Abrir una rutina carga sus movimientos, venga el plan de estar guardado o de
 // la última sesión. Un solo gesto, un solo resultado: por eso desapareció el
 // botón "Cargar rutina anterior", que hacía justo esto pero por otro camino.
@@ -357,6 +380,8 @@ function syncChrome() {
   const onSession=!!$('#sessionView.active');
   document.body.classList.toggle('on-capture', onSession && captureMode!=='cardio' && !editingSession);
   document.body.classList.toggle('has-moves', cards().length>0);
+  document.body.classList.toggle('on-entrenar', onSession && !editingSession);
+  if(!cards().length) renderHome();
   // La barra de abajo: en Entrenar fuerza con movimientos, o donde sea si corre un descanso.
   const running=document.body.classList.contains('rest-running');
   document.body.classList.toggle('has-restbar', !editingSession && (running || (document.body.classList.contains('on-capture') && cards().length>0)));
@@ -462,10 +487,8 @@ async function loadExampleRoutine() {
   await applyTemplate(tpl.id);
   renderOnboarding(); window.renderConfig?.();
 }
-function renderOnboarding() {
-  const el=$('#onboarding'); if(!el) return;
-  el.hidden = sessions.length>0 || templates.length>0 || cardio.length>0;
-}
+// La ayuda de primeros pasos vive ahora en «Antes de empezar»: la decide renderHome.
+function renderOnboarding() { renderHome(); }
 async function deleteTemplate(id) {
   const tpl=templates.find(x=>x.id===id); if(!tpl) return;
   if(!(await showConfirm(t('template.deleteConfirm',{name:tpl.name}), {danger:true, okText:t('template.deleteOk')}))) return;
@@ -1935,7 +1958,8 @@ renderTodayDates();
 // Solo una tarjeta nueva entra animada: antes la animación se repetía en cada
 // repintado (cambiar unidad, idioma, sincronizar) y la lista "saltaba".
 const addFresh = () => { const c = addExercise(); c.classList.add('is-new'); openOnly(c); saveDraft(); };
-$('#addExercise').onclick=addFresh; $('#emptyAddExercise').onclick=addFresh; $('#finishSession').onclick=finishSession;
+$('#addExercise').onclick=addFresh; $('#emptyAddExercise').onclick=addFresh; $('#homeFree').onclick=addFresh;
+$$('#homeSeg button').forEach(b=>b.onclick=()=>setCaptureMode(b.dataset.mode)); $('#finishSession').onclick=finishSession;
 $('#exampleRoutine').onclick=loadExampleRoutine;
 // Cambiar de unidad no toca el historial (siempre en kg): basta repintar, pero
 // hay que reinterpretar lo ya tecleado, que estaba en la unidad anterior.
@@ -2047,7 +2071,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  homeLists, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
