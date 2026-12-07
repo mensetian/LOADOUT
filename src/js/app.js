@@ -1333,7 +1333,7 @@ function paintDateChip() {
 }
 function paintPickedDay() {
   const d = activeSession?.date, hoy = !d || d === todayKey();
-  $$('#streakWeek .wd').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
+  $$('#streakWeek .wd, #homeWeek .hw-c').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
 }
 // Única puerta para cambiar el día de la captura (chip, ×, franja, semana).
 // `_datePicked` distingue un día elegido del "hoy" con que nace toda sesión:
@@ -1465,6 +1465,38 @@ function weekStreak() {
   while(weeks.has(mondayKey(cur))){ streak++; cur.setDate(cur.getDate()-7); }
   return streak;
 }
+// Días distintos entrenados en cada una de las últimas `n` semanas (lun-dom),
+// de la más vieja a la actual. Una semana sin entrenar va con 0, no se salta.
+function weeksFrom(dates, n=8, now=new Date()) {
+  const byWeek=new Map();
+  for(const d of new Set(dates)){ const k=mondayKey(new Date(d+'T12:00')); byWeek.set(k,(byWeek.get(k)||0)+1); }
+  const out=[];
+  for(let i=n-1;i>=0;i--){ const d=new Date(now); d.setDate(d.getDate()-7*i); const m=mondayKey(d); out.push({monday:m, count:byWeek.get(m)||0}); }
+  return out;
+}
+const weeksHistory = (n=8, now=new Date()) => weeksFrom(trainedDates(), n, now);
+// La semana de «Antes de empezar»: cerrada son 7 puntos y la racha; abierta,
+// el calendario para elegir día y las barras de las últimas 8 semanas.
+function renderHomeWeek() {
+  const box=$('#homeWeek'); if(!box) return;
+  const open=box.querySelector('.home-wk')?.getAttribute('aria-expanded')==='true';
+  const strip=weekStrip(), n=weekStreak(), trained=strip.filter(d=>d.trained).length;
+  const cls=d=>`${d.kind?' is-'+d.kind:''}${d.isToday?' today':''}`;
+  const dots=strip.map(d=>`<span class="hw-d${cls(d)}"><i></i>${d.letter}</span>`).join('');
+  const cal=strip.map(d=>{
+    const label=escapeHtml(d.isToday?t('streak.pickToday'):t('streak.pickDay',{date:dateWeekday(d.key)}));
+    return `<button type="button" class="hw-c${cls(d)}" data-date="${d.key}" aria-label="${label}"${d.future?' disabled':''}>${d.letter}<b>${Number(d.key.slice(8))}</b></button>`;
+  }).join('');
+  const weeks=weeksHistory(8);
+  const bars=weeks.map((w,i)=>`<i class="${i===weeks.length-1?'now':w.count?'on':''}" style="height:${6+w.count*6}px"></i>`).join('');
+  box.innerHTML=`<button type="button" class="home-wk" aria-expanded="${open}" aria-controls="homeWeekDetail"><span class="hw-days">${dots}</span><span class="hw-rs">${n?t('home.streak',{n}):t('home.cold')}</span><span class="hw-cv" aria-hidden="true">⌄</span></button>`
+    +`<div class="home-wkd" id="homeWeekDetail"${open?'':' hidden'}><div class="hw-cal">${cal}</div>`
+    +`<div class="hw-sum"><p class="hw-t">${t(n===1?'home.streakLong1':'home.streakLong',{n:`<b>${n}</b>`})}<br>${t(trained===1?'home.weekCount1':'home.weekCount',{n:trained})}</p>`
+    +`<div class="hw-graph"><p class="hw-cap">${t('home.last8')}</p><div class="hw-bars" aria-hidden="true">${bars}</div></div></div></div>`;
+  box.querySelector('.home-wk').onclick=e=>{ const b=e.currentTarget, o=b.getAttribute('aria-expanded')!=='true';
+    b.setAttribute('aria-expanded',o); $('#homeWeekDetail').hidden=!o; };
+  $$('.hw-c',box).forEach(b=>b.onclick=()=>{ if(!b.disabled) pickWeekDay(b.dataset.date); });
+}
 // Tonelaje de los últimos 7 días y variación vs los 7 días previos.
 function volumeDelta() {
   const vol=list=>list.flatMap(s=>s.exercises.flatMap(e=>e.sets)).reduce((t,x)=>t+(x.weight||0)*(x.reps||0),0);
@@ -1504,6 +1536,7 @@ function renderStreak() {
     const label=escapeHtml(d.trained?`${pick} · ${kindName(d.kind)}`:pick);
     return `<button type="button" class="${cls}" data-date="${d.key}" title="${label}" aria-label="${label}"${d.future?' disabled':''}>${d.letter}</button>`;
   }).join('');
+  renderHomeWeek();
   paintPickedDay();
   week.setAttribute('aria-label',t('streak.week',{n:trained}));
   // Sin racha no se muestra un "0": el hueco lo aprovecha mejor la invitación,
@@ -1977,15 +2010,19 @@ $('#pastBannerReset').onclick=()=>setSessionDate(todayKey());
 // Tocar un día de la semana es "quiero anotar ese día": lleva a CAPTURAR con esa
 // fecha (en fuerza o en cardio, lo que esté abierto). Mientras se edita una
 // sesión pasada no hace nada: cambiar de pestaña tiraría la edición.
+function pickWeekDay(key) {
+  if (!key || editingSession) return;
+  $('.tab[data-view="session"]')?.click();
+  if (captureMode === 'cardio') $('#cardioDate').value = key;
+  else setSessionDate(key);
+  const chip = captureMode === 'cardio' ? $('#cardioDate') : $('#sessionDateChip');
+  if (key !== todayKey()) { chip?.classList.remove('is-flash'); void chip?.offsetWidth; chip?.classList.add('is-flash'); }
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
 $('#streakWeek').addEventListener('click', e => {
   const day = e.target.closest('.wd[data-date]');
-  if (!day || day.disabled || editingSession) return;
-  $('.tab[data-view="session"]')?.click();
-  if (captureMode === 'cardio') $('#cardioDate').value = day.dataset.date;
-  else setSessionDate(day.dataset.date);
-  const chip = captureMode === 'cardio' ? $('#cardioDate') : $('#sessionDateChip');
-  if (day.dataset.date !== todayKey()) { chip?.classList.remove('is-flash'); void chip?.offsetWidth; chip?.classList.add('is-flash'); }
-  window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  if (!day || day.disabled) return;
+  pickWeekDay(day.dataset.date);
 });
 // Una sesión vacía que nació ayer (la app quedó abierta de un día para otro) no
 // debe amanecer con fecha vieja. Si el día lo eligió la persona, se respeta.
@@ -2071,7 +2108,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  homeLists, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  homeLists, weeksFrom, weeksHistory, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },

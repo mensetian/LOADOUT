@@ -787,6 +787,17 @@ function run(frameWindow) {
       equal(r.more, true);
       equal(w.homeLists([], 5).more, false);
     });
+    test('últimas 8 semanas: la actual al final, lunes correctos', () => {
+      const r = w.weeksHistory(8, new Date('2026-12-09T12:00'));
+      equal(r.length, 8);
+      equal(r[7].monday, '2026-12-07');
+      equal(r[0].monday, '2026-10-19');
+      assert(r.every(x => Number.isInteger(x.count) && x.count >= 0 && x.count <= 7), 'conteo entre 0 y 7');
+    });
+    test('cuenta días distintos por semana y deja en 0 las semanas sin entrenar', () => {
+      const r = w.weeksFrom(['2026-12-07','2026-12-07','2026-12-08','2026-11-30'], 3, new Date('2026-12-09T12:00'));
+      equal(JSON.stringify(r), JSON.stringify([{monday:'2026-11-23',count:0},{monday:'2026-11-30',count:1},{monday:'2026-12-07',count:2}]));
+    });
   } finally {
     w.setSessions(realSessions);
     w.setTemplates(realTemplates);

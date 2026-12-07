@@ -142,12 +142,15 @@ function renderBackupAlert() {
   const days = daysSinceBackup();
   const show = hasDataAtRisk() && days >= BACKUP_WARN_DAYS;
   el.hidden = !show;
+  // «Antes de empezar» repite el aviso entero: mismo texto y misma urgencia.
+  const hb = document.querySelector('#homeBackup'); if (hb) hb.hidden = !show;
   document.querySelector('#moreButton')?.classList.toggle('has-alert', show);
   const mb = document.querySelector('#moreBackup'); if (mb) mb.hidden = !show;
   if (!show) return;
+  const text = days === Infinity ? t('alert.never') : t('alert.stale', { n: Math.floor(days) });
   el.classList.toggle('is-critical', days >= BACKUP_NAG_DAYS);
-  document.querySelector('#backupAlertText').textContent =
-    days === Infinity ? t('alert.never') : t('alert.stale', { n: Math.floor(days) });
+  document.querySelector('#backupAlertText').textContent = text;
+  if (hb) { hb.classList.toggle('is-critical', days >= BACKUP_NAG_DAYS); hb.querySelector('.hb-text').textContent = text; }
 }
 
 // Llamado por app.js al terminar una sesión, ya con la subida intentada.
@@ -171,6 +174,7 @@ renderSnapshotStatus();
 renderBackupAlert();
 document.querySelector('#restoreSnapshot').onclick = restoreLastSnapshot;
 document.querySelector('#backupAlert').onclick = fixBackupNow;
+document.querySelector('#homeBackup').onclick = fixBackupNow;
 // Volver a la app dispara una sincronización (drive.js): si arregló el respaldo,
 // el banner debe irse solo; si no, tiene que seguir ahí al día siguiente.
 document.addEventListener('visibilitychange', () => {
