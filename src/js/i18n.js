@@ -103,7 +103,7 @@ const I18N = {
     'pr.title': '🏆 NUEVO RÉCORD PERSONAL',
     'pr.titleMany': '🏆 NUEVOS RÉCORDS PERSONALES',
     'pr.saved': 'Entrenamiento guardado.',
-    'pr.ok': '¡VAMOS!',
+    'pr.ok': '¡Vamos!',
     'edit.eyebrow': 'EDITANDO UN ENTRENAMIENTO GUARDADO',
     'edit.cancel': 'CANCELAR',
     'edit.save': 'GUARDAR CAMBIOS',
