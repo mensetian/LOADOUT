@@ -319,3 +319,22 @@ body:not(.has-moves) #addExercise{display:none}
 .routine-editor .reorder-hint{font:13px/1.5 var(--display)}
 .re-actions .primary-button{border-radius:999px;padding:0 20px;font:700 15px var(--display);text-transform:none}
 #editView .routine-date{border:0;border-radius:14px;background:var(--panel)}
+
+/* --- Etapa 4 · Ajustes --- */
+.config-legend{font:600 17px var(--display);letter-spacing:0;text-transform:none;color:var(--ink)}
+.config-legend.is-danger{color:var(--red)}
+.config-rows{gap:0;border:0;border-radius:22px;overflow:hidden;background:var(--panel)}
+.config-row{padding:14px 18px;border-top:1px solid var(--line)}
+.config-row:first-child{border-top:0}
+.config-row strong{font:500 15px var(--display);letter-spacing:0;text-transform:none}
+.config-row small,.config-value{font:13px/1.5 var(--display)}
+.seg{gap:0;padding:3px;border-radius:999px;background:var(--panel2);flex-wrap:nowrap}
+.seg button{flex:1;min-height:var(--tap);padding:0 16px;border:0;border-radius:999px;background:none;color:var(--muted);font:500 15px var(--display);letter-spacing:0;text-transform:none}
+.seg button:hover{border:0;color:var(--muted)}
+@media(hover:hover){.seg button:hover{color:var(--ink)}}
+.seg button.is-active{border:0;background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sheet .seg{background:var(--panel2)}
+.backup-card{border:0;border-left:0;border-radius:22px}
+.backup-card strong{font:600 15px var(--display);text-transform:none}
+.backup-card p,.backup-status,.drive-status{font:13px/1.5 var(--display)}
+#configView .secondary-button,#configView .primary-button{border-radius:999px;font:600 14px var(--display);letter-spacing:0;text-transform:none}
