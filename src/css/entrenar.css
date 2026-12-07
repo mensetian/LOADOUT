@@ -33,12 +33,12 @@
 .set-number{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--bg);color:var(--muted);font:700 15px var(--display);cursor:pointer;transition:background .2s,color .2s}
 .set-number:hover{color:var(--ink)}
 .set-row.is-filled .set-number{background:var(--ok);color:transparent}
-.set-row.is-filled .set-number::before{content:'✓';position:absolute;color:#0b1a12}
+.set-row.is-filled .set-number::before{content:'✓';position:absolute;color:var(--on-hot)}
 .set-row.is-filled.is-pr .set-number{background:var(--gold)}
-.set-row.is-filled.is-pr .set-number::before{content:'★';color:#111}
-.set-row.is-filled{background:#132820}
-.exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current{background:#24170e;border-color:var(--hot)}
-.exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current .set-number{background:var(--hot);color:#111}
+.set-row.is-filled.is-pr .set-number::before{content:'★';color:var(--on-hot)}
+.set-row.is-filled{background:color-mix(in srgb,var(--ok) 12%,var(--panel))}
+.exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current{background:color-mix(in srgb,var(--hot) 12%,var(--panel));border-color:var(--hot)}
+.exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current .set-number{background:var(--hot);color:var(--on-hot)}
 /* En el editor de rutinas no hay nada "hecho" ni "actual": es un plan. */
 .plan-card .set-row.is-filled{background:none}
 .plan-card .set-number,.plan-card .set-row.is-filled .set-number{width:auto;background:none;color:var(--muted);cursor:default}
@@ -50,9 +50,9 @@
 .set-prev.is-up{color:var(--hot2)}
 
 .set-row .set-weight,.set-row .set-reps{width:100%;height:50px;padding:0 6px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);font:600 22px var(--display);text-align:center;outline:0}
-.set-row .set-weight::placeholder,.set-row .set-reps::placeholder{color:#5c6272;font:500 14px var(--display)}
+.set-row .set-weight::placeholder,.set-row .set-reps::placeholder{color:var(--muted);font:500 14px var(--display)}
 .set-row .set-weight:focus,.set-row .set-reps:focus{box-shadow:inset 0 0 0 2px var(--hot2)}
-.set-row.is-filled .set-weight,.set-row.is-filled .set-reps{background:#0f1f18}
+.set-row.is-filled .set-weight,.set-row.is-filled .set-reps{background:color-mix(in srgb,var(--ok) 7%,var(--panel2))}
 
 .remove-set{width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:18px;cursor:pointer}
 .remove-set:hover{color:var(--red)}
@@ -62,7 +62,7 @@
 .add-set{min-height:var(--tap);padding:0;border:0;background:transparent;color:var(--hot);font:600 15px var(--display);text-transform:none;cursor:pointer}
 .remove-exercise{min-height:var(--tap);padding:0;border:0;background:none;color:var(--muted);font:14px var(--display);text-transform:none;cursor:pointer}
 .remove-exercise:hover{color:var(--red)}
-.next-exercise{display:none;width:100%;min-height:52px;margin-top:12px;padding:0 18px;border:0;border-radius:999px;background:var(--hot);color:#111;font:700 16px var(--display);text-transform:none;letter-spacing:0;cursor:pointer}
+.next-exercise{display:none;width:100%;min-height:52px;margin-top:12px;padding:0 18px;border:0;border-radius:999px;background:var(--hot);color:var(--on-hot);font:700 16px var(--display);text-transform:none;letter-spacing:0;cursor:pointer}
 .exercise-card.is-ready .next-exercise{display:block}
 
 .add-exercise{width:100%;margin-top:12px;padding:16px;min-height:56px;border:2px dashed var(--line);border-radius:22px;background:transparent;color:var(--muted);font:600 16px var(--display);text-transform:none;cursor:pointer}
@@ -74,13 +74,7 @@
 }
 
 /* --- Tema claro: solo lo necesario para que se lea --- */
-body.dark .set-row.is-filled{background:#e3f5ec}
-body.dark .set-row.is-filled .set-weight,body.dark .set-row.is-filled .set-reps{background:#f3fbf7}
-body.dark .exercise-card:not(.is-collapsed):not(.plan-card) .set-row.is-current{background:#fde9dc}
 body.dark .set-row .set-weight,body.dark .set-row .set-reps,body.dark .set-number{background:var(--bg)}
-body.dark .set-row .set-weight::placeholder,body.dark .set-row .set-reps::placeholder{color:#8a8f99}
-body.dark .set-row.is-filled .set-number::before{color:#fff}
-body.dark .next-exercise{color:#fff}
 
 /* --- Etapa 2 · cabecera fija de Entrenar, hoja de rutina y menú ⋯ --- */
 .session-head{position:sticky;z-index:20;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-34px 0 14px;padding:10px 0;background:var(--bg)}
@@ -98,7 +92,7 @@ body.dark .next-exercise{color:#fff}
 .head-bar{--p:0;width:96px;height:4px;border-radius:2px;background:linear-gradient(var(--hot),var(--hot)) 0/calc(var(--p)*100%) 100% no-repeat var(--line)}
 .more-button{position:relative;width:var(--tap);height:var(--tap);border:0;border-radius:50%;background:var(--panel);color:var(--ink);font:700 20px var(--display);cursor:pointer;anchor-name:--more}
 .more-button.has-alert::after{content:'';position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--red)}
-.more-menu{inset:auto;position-anchor:--more;top:anchor(bottom);right:anchor(right);margin:6px 0 0;min-width:210px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 12px 32px #0008}
+.more-menu{inset:auto;position-anchor:--more;top:anchor(bottom);right:anchor(right);margin:6px 0 0;min-width:210px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .more-menu:not(:popover-open){display:none}
 .more-menu{display:flex;flex-direction:column}
 .more-menu button{min-height:var(--tap);padding:0 14px;border:0;border-radius:10px;background:none;color:inherit;font:500 15px var(--display);text-align:left;cursor:pointer}
@@ -106,7 +100,7 @@ body.dark .next-exercise{color:#fff}
 .more-menu .is-danger{margin-top:6px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;color:var(--red)}
 @supports not (position-anchor:--more){.more-menu{position:fixed;top:64px;right:12px;left:auto}}
 .sheet{width:min(560px,100%);max-width:100%;max-height:85vh;margin:auto auto 0;padding:18px 16px calc(18px + var(--safe-b));border:0;border-radius:22px 22px 0 0;background:var(--panel);color:var(--ink)}
-.sheet::backdrop{background:#0009}
+.sheet::backdrop{background:rgba(0,0,0,.56)}
 .sheet .capture-mode{margin-bottom:14px}
 .sheet>label{display:block;margin-bottom:6px;color:var(--muted);font:500 13px var(--display)}
 .sheet .routine-field{width:100%}

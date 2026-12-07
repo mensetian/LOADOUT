@@ -28,7 +28,7 @@ function setTheme(mode) {
 // el tema claro quedaba con una franja oscura arriba.
 function paintThemeColor() {
   document.querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', document.body.classList.contains('dark') ? '#eeeae2' : '#121212');
+    ?.setAttribute('content', document.body.classList.contains('dark') ? '#f3f1ec' : '#0d0e12');
 }
 // Restaura al arrancar (app.js ya cargó, pero corregimos antes del primer uso).
 if (localStorage.getItem(THEME_KEY) === 'dark') document.body.classList.add('dark');
