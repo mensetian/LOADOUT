@@ -64,7 +64,12 @@ usa**.
   - La serie que toca va con borde naranja.
   - Lo propuesto se ve en gris dentro de los campos.
   - «Antes» copia la última vez, como hoy ANT.
-- **Al completar un movimiento,** su tarjeta se pliega (como hoy) y se abre la siguiente.
+- **Al completar un movimiento,** pasa lo mismo que hoy: aparece al pie el botón «siguiente: X» o «Finalizar»
+  (`next-exercise`). No avanza solo, porque podés querer una serie extra. El prototipo avanza solo; en eso no es la
+  referencia.
+- **Lo propuesto sigue en la columna, no dentro de los campos.** El prototipo lo pinta en gris dentro de los campos,
+  pero el commit 26d05f6 sacó eso porque las series vacías parecían hechas. La columna sigue siendo la sugerencia
+  (`set-prev`, «ANT.»), con el estilo nuevo. Los campos vacíos muestran solo la unidad.
 - **Barra de abajo fija,** encima de las pestañas: el descanso como barra que se vacía, con la cuenta, y Finalizar
   al lado.
   - Al tocar la barra salen −15 s, +15 s y Saltar.
