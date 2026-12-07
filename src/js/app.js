@@ -1064,7 +1064,7 @@ function addExercise(data = {}) {
   $('.remove-exercise',card).title = t('exercise.removeTitle');
   $('.remove-exercise',card).textContent = t('exercise.remove');
   $('.collapse-exercise',card).title = t('exercise.collapse');
-  $$('.set-labels span',card).forEach((el,i)=>{ el.textContent = [t('set.label.set'),t('set.label.prev'),t('set.label.load',{unit:unitLabel().toUpperCase()}),t('set.label.reps'),''][i] ?? ''; });
+  $$('.set-labels span',card).forEach((el,i)=>{ el.textContent = [t('set.label.set'),t('set.label.prev'),t('set.label.load',{unit:unitLabel()}),t('set.label.reps'),''][i] ?? ''; });
   $('.add-set',card).textContent = t('set.add');
   (data.sets?.length ? data.sets : [{}]).forEach(s=>addSet(card,s));
   const nameInput = $('.exercise-name',card);
