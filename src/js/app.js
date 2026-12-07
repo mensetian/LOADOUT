@@ -897,7 +897,9 @@ function addSet(card, values = {}) {
   const afterRemove = () => { refreshSetNumbers(card); refreshReady(card); updateLast(card); saveDraft(); };
   $('.remove-set',node).onclick = () => {
     const box = node.parentElement, after = node.nextSibling;
-    const hadData = String(wIn.value).trim() || String(rIn.value).trim();
+    // Deslizando se ofrece Deshacer siempre: el dedo se resbala más que un toque.
+    const hadData = String(wIn.value).trim() || String(rIn.value).trim() || node.dataset.swiped;
+    delete node.dataset.swiped;
     node.remove(); afterRemove();
     if (hadData) showToast(t('set.removed'), { action: t('toast.undo'), ms: 5000, onAction: () => {
       box.insertBefore(node, after?.parentElement === box ? after : null); afterRemove();
@@ -934,7 +936,7 @@ function bindSwipe(row) {
     const was = sliding, w = row.getBoundingClientRect().width;
     reset();
     if (!was) return;
-    if (e.type === 'pointerup' && swipeDecision(dx, dy, w) === 'delete') { $('.remove-set', row).click(); return; }
+    if (e.type === 'pointerup' && swipeDecision(dx, dy, w) === 'delete') { row.dataset.swiped = '1'; $('.remove-set', row).click(); return; }
     swallow = true; setTimeout(() => { swallow = false; }, 400);
   };
   row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);

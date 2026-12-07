@@ -115,6 +115,7 @@ body.dark .next-exercise{color:#fff}
 body.on-capture #sessionView>.section-heading,#sessionView .routine-bar{display:none}
 body.on-capture.has-moves .topbar,body.on-capture.has-moves #streakBar,body.on-capture.has-moves #backupAlert{display:none}
 #sessionView:has(#cardioPanel:not([hidden])) .session-head :is(.date-slot,.head-count){display:none}
+body:not(.has-moves) .session-head .head-count{visibility:hidden}
 .sheet .routine-field{flex-wrap:wrap}.sheet .routine-panel{flex-basis:100%}
 .sheet #sessionName{flex:1;min-width:0;min-height:var(--tap);padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);font:16px var(--display)}
 .sheet #sessionName:focus{outline:none;border-color:var(--hot)}
