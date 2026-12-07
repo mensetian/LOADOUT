@@ -19,12 +19,12 @@
 .exercise-card.is-done.is-collapsed .exercise-summary{color:var(--muted)}
 
 /* --- La última vez --- */
-.last-time{display:block;margin:12px 2px 0;color:var(--muted);font:14px/1.4 var(--display)}
+.last-time{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:12px 2px 0;color:var(--muted);font:14px/1.4 var(--display)}
 .lt-when{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lt-pr{margin-left:auto;flex-shrink:0;color:var(--gold);font:600 14px var(--display);white-space:nowrap}
-.lt-up{display:inline-block;margin:6px 0 0;padding:0;background:none;color:var(--hot2);font:600 14px/1.3 var(--display)}
+.lt-pr{flex-shrink:0;color:var(--gold);font:600 14px var(--display);white-space:nowrap}
+.lt-up{display:inline;margin:0;padding:0;background:none;color:var(--hot2);font:600 14px/1.3 var(--display)}
 .lt-up b{color:var(--hot2)}
-.lt-hint{font:13px/1.5 var(--display)}
+.lt-hint{flex-basis:100%;margin:0;font:13px/1.5 var(--display)}
 
 /* --- Filas: círculo, sugerencia, kg, reps, × --- */
 .set-labels,.set-row{display:grid;grid-template-columns:44px 64px 1fr 1fr 34px;gap:8px;align-items:center}
@@ -153,5 +153,12 @@ body.has-restbar .app-shell{padding-bottom:calc(var(--botnav) + var(--safe-b) + 
 /* --- Etapa 2 · deslizar una serie a la izquierda para borrarla --- */
 #exerciseList .set-row{position:relative;touch-action:pan-y;transition:transform .2s ease}
 #exerciseList .set-row.is-swiping{transform:translateX(var(--sx,0));transition:none}
-#exerciseList .set-row.is-swiping::after{content:'';position:absolute;top:0;bottom:0;left:100%;width:calc(-1 * var(--sx,0px));border-radius:12px;background:var(--red)}
+#exerciseList .set-row.is-swiping::after{content:attr(data-swipe);position:absolute;top:0;bottom:0;left:100%;display:flex;align-items:center;width:calc(-1 * var(--sx,0px));padding-left:14px;overflow:hidden;white-space:nowrap;border-radius:12px;background:color-mix(in srgb,var(--red) 28%,transparent);color:var(--ink);font:600 14px var(--display);transition:background-color .12s}
+#exerciseList .set-row.is-armed::after{background:var(--red);color:#fff}
 @media(prefers-reduced-motion:reduce){#exerciseList .set-row{transition:none}}
+
+/* --- Ayuda dentro de la tarjeta abierta --- */
+.card-tip{display:flex;align-items:center;gap:10px;margin:12px 2px 0;color:var(--muted);font:13px/1.45 var(--display)}
+.card-tip p{flex:1;margin:0}.card-tip b{color:var(--ink)}
+.tip-ok{flex-shrink:0;min-height:var(--tap);min-width:var(--tap);padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:600 13px var(--display);cursor:pointer}
+.add-exercise>span:first-child{color:var(--hot)}

@@ -338,7 +338,7 @@ function closeRoutineSheet() { const d=$('#routineSheet'); if(d?.open) d.close()
 function paintRoutineHead() {
   const el=$('#routineOpenLabel'); if(!el) return;
   const name=$('#sessionName').value.trim();
-  el.textContent = captureMode==='cardio' ? t('capture.cardio') : (name || t('head.pickRoutine'));
+  el.textContent = captureMode==='cardio' ? t('head.cardio') : (name || t('head.pickRoutine'));
 }
 // Cuenta de la cabecera: filas de todas las tarjetas, las que ya tienen reps y
 // el tonelaje tecleado (en la unidad que se ve, como el resumen en vivo).
@@ -914,7 +914,14 @@ function swipeDecision(dx, dy, width) {
 }
 function bindSwipe(row) {
   let sx = 0, sy = 0, dx = 0, dy = 0, id = null, sliding = false, swallow = false;
-  const reset = () => { row.classList.remove('is-swiping'); row.style.removeProperty('--sx'); id = null; sliding = false; };
+  let armed = false;
+  const reset = () => { row.classList.remove('is-swiping', 'is-armed'); row.style.removeProperty('--sx'); delete row.dataset.swipe; id = null; sliding = false; armed = false; };
+  // Pasar el umbral se ve (rojo y «Soltá para borrar») y se siente (una vibración por cruce).
+  const arm = on => {
+    if (on === armed) return;
+    armed = on; row.classList.toggle('is-armed', on); row.dataset.swipe = t(on ? 'swipe.release' : 'swipe.delete');
+    if (on && localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate?.(12);
+  };
   row.addEventListener('pointerdown', e => {
     // Solo en Entrenar: el editor de rutinas y el modo editar usan otras filas o listas.
     if (!row.closest('#exerciseList') || e.button > 0) return;
@@ -926,10 +933,11 @@ function bindSwipe(row) {
     if (!sliding) {
       if (Math.hypot(dx, dy) < 8) return;                 // menos de 8 px es un toque
       if (Math.abs(dy) > Math.abs(dx) || dx > 0) { id = null; return; } // bajar la página
-      sliding = true; row.classList.add('is-swiping');
+      sliding = true; row.classList.add('is-swiping'); row.dataset.swipe = t('swipe.delete');
       try { row.setPointerCapture(id); } catch {}
     }
     row.style.setProperty('--sx', `${Math.min(0, dx)}px`);
+    arm(swipeDecision(dx, dy, row.getBoundingClientRect().width) === 'delete');
   });
   const end = e => {
     if (e.pointerId !== id) return;
@@ -947,8 +955,20 @@ const REORDER_HINT_KEY = 'loadout-reorder-hint';
 // El aviso es uno solo para CAPTURAR y RUTINAS: aprendido el gesto en una, no
 // hace falta repetirlo en la otra.
 function hintReorderDone() { localStorage.setItem(REORDER_HINT_KEY, 'off'); $$('.reorder-hint').forEach(h => h.remove()); }
+// En Entrenar la ayuda va dentro de la primera tarjeta abierta y se va con «Entendido».
+const TIPS_KEY = 'loadout-tips-v1';
+function paintCardTip(list) {
+  $$('.card-tip', list).forEach(n => n.remove());
+  if (localStorage.getItem(TIPS_KEY) === 'off') return;
+  const card = $$('.exercise-card', list).find(c => !c.classList.contains('is-collapsed'));
+  const at = card && $('.sets', card);
+  if (!at) return;
+  at.insertAdjacentHTML('afterend', `<div class="card-tip"><p>${t('tip.card')}</p><button type="button" class="tip-ok">${escapeHtml(t('tip.ok'))}</button></div>`);
+  $('.tip-ok', card).addEventListener('click', e => { e.stopPropagation(); localStorage.setItem(TIPS_KEY, 'off'); $$('.card-tip').forEach(n => n.remove()); });
+}
 function paintReorderHint(list = $('#exerciseList')) {
   if (!list) return;
+  if (list.id === 'exerciseList') { document.getElementById('exerciseListHint')?.remove(); paintCardTip(list); return; }
   const id = `${list.id}Hint`;
   document.getElementById(id)?.remove();
   if (localStorage.getItem(REORDER_HINT_KEY) === 'off') return;
@@ -1743,7 +1763,7 @@ function renderProgress() {
 }
 // --- Temporizador de descanso ---
 let restInterval=null, restTimeout=null, restTick=null, restEnds=0, restTotal=0, restDuration=Number(localStorage.getItem('loadout-rest-default'))||90;
-function fmtRest(s){s=Math.max(0,s);return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
+function fmtRest(s){s=Math.max(0,s);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
 // Cuánto queda lleno el fondo de la barra (1 = recién arrancado, 0 = terminado).
 function restFill(left,total){ return total>0 ? Math.min(1,Math.max(0,left/total)) : 0; }
 function startRest(seconds=restDuration){
@@ -1836,7 +1856,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 // El contador queda fijo: al detener vuelve al estado en reposo mostrando la duración elegida.
 function stopRest(){clearInterval(restInterval);restInterval=null;clearTimeout(restTimeout);restTimeout=null;releaseAwake();$('#restTimer').classList.remove('is-running');document.body.classList.remove('rest-running');$('#restMain').style.setProperty('--p',0);toggleRestPanel(false);showRest(fmtRest(restDuration));syncChrome();}
-function showRest(txt){$('#restDisplay').textContent=txt;
+// Quieto lleva ▸: tocar la barra lo arranca.
+function showRest(txt){$('#restDisplay').textContent=$('#restTimer').classList.contains('is-running')?txt:`▸ ${txt}`;
   // Que la etiqueta diga qué hará el toque; en data-i18n-aria sobrevive al cambio de idioma.
   const b=$('#restMain'); if(b){ b.dataset.i18nAria=restInterval?'rest.running':'rest.start'; b.setAttribute('aria-label',t(b.dataset.i18nAria)); }}
 // Un solo AudioContext, creado en el toque que inicia el descanso: uno nuevo al
