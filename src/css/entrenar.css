@@ -144,12 +144,22 @@ body.has-restbar .app-shell{padding-bottom:calc(var(--botnav) + var(--safe-b) + 
 }
 @media(prefers-reduced-motion:reduce){.rest-main::before{transition:none}.rest-bar.just-started .rest-main{animation:none}}
 
-/* --- Etapa 2 · deslizar una serie a la izquierda para borrarla --- */
-#exerciseList .set-row{position:relative;touch-action:pan-y;transition:transform .2s ease}
+/* --- Etapa 2 · deslizar una serie a la izquierda para borrarla (sin ×) --- */
+#exerciseList .set-row{position:relative;touch-action:pan-y;transition:transform .32s cubic-bezier(.2,1.25,.4,1)}
 #exerciseList .set-row.is-swiping{transform:translateX(var(--sx,0));transition:none}
-#exerciseList .set-row.is-swiping::after{content:attr(data-swipe);position:absolute;top:0;bottom:0;left:100%;display:flex;align-items:center;justify-content:flex-end;box-sizing:border-box;width:calc(-1 * var(--sx,0px));padding-right:16px;overflow:hidden;white-space:nowrap;border-radius:12px;background:color-mix(in srgb,var(--red) 28%,transparent);color:var(--ink);font:600 14px var(--display);transition:background-color .12s}
-#exerciseList .set-row.is-armed::after{background:var(--red);color:#fff}
-@media(prefers-reduced-motion:reduce){#exerciseList .set-row{transition:none}}
+#exerciseList .set-row.is-leaving{transform:translateX(-110%);transition:transform .19s ease-in}
+#exerciseList .set-row.is-closing{height:0!important;margin-bottom:0;padding-block:0;border-width:0;overflow:hidden;transition:height .18s ease,padding .18s ease,margin .18s ease}
+.swipe-back{display:none}
+#exerciseList .set-row.is-swiping .swipe-back{position:absolute;top:-2px;bottom:-2px;left:calc(100% + 2px);display:flex;align-items:center;justify-content:flex-end;gap:8px;box-sizing:border-box;width:calc(-1 * var(--sx,0px));padding-right:20px;overflow:hidden;white-space:nowrap;border-radius:16px;background:color-mix(in srgb,var(--red) 22%,var(--panel));color:var(--red);font:600 15px var(--display);transition:background-color .15s,color .15s}
+#exerciseList .set-row.is-armed .swipe-back{background:var(--red);color:var(--on-hot)}
+.swipe-back svg{flex:none;width:24px;height:24px;transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
+#exerciseList .set-row.is-armed .swipe-back svg{transform:scale(1.25)}
+/* La × sale de la vista en Entrenar (se borra deslizando) pero queda para lectores de pantalla. */
+#exerciseList .set-row .remove-set{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#exerciseList .set-labels,#exerciseList .set-row{grid-template-columns:44px 64px 1fr 1fr}
+#exerciseList .set-labels>span:last-child:empty{display:none}
+@media(max-width:410px){#exerciseList .set-labels,#exerciseList .set-row{grid-template-columns:44px 56px 1fr 1fr}}
+@media(prefers-reduced-motion:reduce){#exerciseList .set-row,#exerciseList .set-row.is-leaving,#exerciseList .set-row.is-closing,.swipe-back svg{transition:none}}
 
 /* --- Ayuda dentro de la tarjeta abierta --- */
 .card-tip{display:flex;align-items:center;gap:10px;margin:12px 2px 0;color:var(--muted);font:13px/1.45 var(--display)}

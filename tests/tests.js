@@ -535,11 +535,16 @@ function run(frameWindow) {
 
     group('DESLIZAR');
     test('borra solo un deslizar largo a la izquierda', () => {
-      equal(w.swipeDecision(-120, 10, 360), 'delete', 'largo');
-      equal(w.swipeDecision(-40, 5, 360), 'cancel', 'corto');
-      equal(w.swipeDecision(-120, 150, 360), 'scroll', 'vertical');
-      equal(w.swipeDecision(-80, 0, 200), 'delete', '35 % de 200');
+      equal(w.swipeDecision(-230, 10, 360), 'delete', 'largo');
+      equal(w.swipeDecision(-120, 5, 360), 'cancel', 'a un tercio todavía no');
+      equal(w.swipeDecision(-230, 260, 360), 'scroll', 'vertical');
+      equal(w.swipeDecision(-120, 0, 200), 'delete', '60 % de 200');
       equal(w.swipeDecision(120, 0, 360), 'cancel', 'a la derecha no borra');
+    });
+    test('la fila pesa: avanza menos que el dedo y más lento pasado el punto', () => {
+      equal(w.swipeOffset(-100, 360), -65, 'al 65 %');
+      equal(Math.round(w.swipeOffset(-300, 360) * 10) / 10, -159.3, 'pasado el 40 %, al 30 %');
+      equal(w.swipeOffset(80, 360), 0, 'a la derecha no se mueve');
     });
 
     group('LO DE HOY COMO RUTINA');

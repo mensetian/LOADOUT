@@ -908,23 +908,28 @@ function addSet(card, values = {}) {
   bindSwipe(node);
 }
 // Deslizar una serie a la izquierda la borra por el mismo camino que la ×.
+// El dedo arrastra la fila con freno: avanza al 65 % hasta el 40 % del ancho y al 30 % después,
+// así se siente la pared. Borra si el dedo recorrió el 60 % del ancho (la fila llega a ~40 %).
+function swipeOffset(dx, width) {
+  const T = width * 0.4, raw = Math.min(0, dx) * 0.65;
+  return raw < -T ? -T + (raw + T) * 0.3 : raw;
+}
 function swipeDecision(dx, dy, width) {
   if (Math.abs(dy) > Math.abs(dx)) return 'scroll';
-  return dx <= -Math.min(96, width * 0.35) ? 'delete' : 'cancel';
+  return dx <= -width * 0.6 ? 'delete' : 'cancel';
 }
 function bindSwipe(row) {
-  let sx = 0, sy = 0, dx = 0, dy = 0, id = null, sliding = false, swallow = false;
-  let armed = false;
-  const reset = () => { row.classList.remove('is-swiping', 'is-armed'); row.style.removeProperty('--sx'); delete row.dataset.swipe; id = null; sliding = false; armed = false; };
-  // Pasar el umbral se ve (rojo y «Soltá para borrar») y se siente (una vibración por cruce).
+  let sx = 0, sy = 0, dx = 0, dy = 0, id = null, sliding = false, swallow = false, armed = false;
+  const reset = () => { row.classList.remove('is-swiping', 'is-armed'); row.style.removeProperty('--sx'); id = null; sliding = false; armed = false; };
+  // Pasar el punto se ve (rojo lleno, el tacho salta) y se siente (una vibración por cruce).
   const arm = on => {
     if (on === armed) return;
-    armed = on; row.classList.toggle('is-armed', on); row.dataset.swipe = t(on ? 'swipe.release' : 'swipe.delete');
-    if (on && localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate?.(12);
+    armed = on; row.classList.toggle('is-armed', on);
+    if (on && localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate?.(15);
   };
   row.addEventListener('pointerdown', e => {
     // Solo en Entrenar: el editor de rutinas y el modo editar usan otras filas o listas.
-    if (!row.closest('#exerciseList') || e.button > 0) return;
+    if (!row.closest('#exerciseList') || e.button > 0 || row.classList.contains('is-leaving')) return;
     id = e.pointerId; sx = e.clientX; sy = e.clientY; dx = dy = 0; sliding = false;
   });
   row.addEventListener('pointermove', e => {
@@ -933,19 +938,36 @@ function bindSwipe(row) {
     if (!sliding) {
       if (Math.hypot(dx, dy) < 8) return;                 // menos de 8 px es un toque
       if (Math.abs(dy) > Math.abs(dx) || dx > 0) { id = null; return; } // bajar la página
-      sliding = true; row.classList.add('is-swiping'); row.dataset.swipe = t('swipe.delete');
+      sliding = true; row.classList.add('is-swiping');
+      $('.swipe-back > span', row).textContent = t('swipe.delete');
       try { row.setPointerCapture(id); } catch {}
     }
-    row.style.setProperty('--sx', `${Math.min(0, dx)}px`);
-    arm(swipeDecision(dx, dy, row.getBoundingClientRect().width) === 'delete');
+    const w = row.getBoundingClientRect().width;
+    row.style.setProperty('--sx', `${swipeOffset(dx, w)}px`);
+    arm(swipeDecision(dx, dy, w) === 'delete');
   });
   const end = e => {
     if (e.pointerId !== id) return;
     const was = sliding, w = row.getBoundingClientRect().width;
+    if (was && e.type === 'pointerup' && swipeDecision(dx, dy, w) === 'delete') { leave(); return; }
     reset();
     if (!was) return;
-    if (e.type === 'pointerup' && swipeDecision(dx, dy, w) === 'delete') { row.dataset.swiped = '1'; $('.remove-set', row).click(); return; }
     swallow = true; setTimeout(() => { swallow = false; }, 400);
+  };
+  // Al soltar pasado el punto: la fila sale por la izquierda, el hueco se cierra y se borra
+  // por el mismo camino que la × (con Deshacer). Los estilos se limpian antes, para que
+  // Deshacer la devuelva entera.
+  const leave = () => {
+    id = null; sliding = false;
+    row.classList.remove('is-swiping', 'is-armed'); row.classList.add('is-leaving');
+    setTimeout(() => {
+      row.style.height = `${row.offsetHeight}px`;
+      requestAnimationFrame(() => row.classList.add('is-closing'));
+      setTimeout(() => {
+        row.classList.remove('is-leaving', 'is-closing'); row.removeAttribute('style');
+        row.dataset.swiped = '1'; $('.remove-set', row).click();
+      }, 180);
+    }, 190);
   };
   row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
   // Tras un deslizar el navegador manda un click al soltar: que no escriba en la serie.
@@ -2025,7 +2047,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },

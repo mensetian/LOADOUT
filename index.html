@@ -4,7 +4,7 @@
   <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/><meta name="theme-color" content="#0d0e12"/><link rel="manifest" href="manifest.json"/><link rel="icon" href="src/img/icon.svg" type="image/svg+xml"/><link rel="icon" href="src/img/icon-192.png" type="image/png" sizes="192x192"/><link rel="apple-touch-icon" href="src/img/icon-180.png"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="LOADOUT"/>
   <title>LOADOUT — Registro de entrenamiento</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="src/css/styles.css?v=57"><link rel="stylesheet" href="src/css/entrenar.css?v=57">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="src/css/styles.css?v=58"><link rel="stylesheet" href="src/css/entrenar.css?v=58">
 </head>
 <body>
 <div class="layout">
@@ -89,13 +89,13 @@
 <div class="modal-overlay" id="modalOverlay" hidden><div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="modalMessage"><p class="modal-message" id="modalMessage"></p><div class="modal-actions"><button class="secondary-button" id="modalCancel" data-i18n="modal.cancel">Cancelar</button><button class="primary-button" id="modalOk" data-i18n="modal.ok">Aceptar</button></div></div></div>
 <datalist id="exerciseNames"></datalist>
 <template id="exerciseTemplate"><article class="exercise-card"><div class="exercise-head"><span class="ex-ring" aria-hidden="true"><span class="ex-ring-n"></span></span><div><div class="ex-namewrap"><input class="exercise-name" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" data-i18n-placeholder="exercise.namePlaceholder" placeholder="Ej. Peso muerto"/><div class="ac-panel" role="listbox" hidden></div></div><p class="exercise-summary" hidden></p></div><button class="collapse-exercise" type="button" data-i18n-title="exercise.collapse" aria-label="Plegar"><svg viewBox="0 0 12 7" aria-hidden="true"><path d="M1 6l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="card-body"><div class="card-body-in"><div class="last-time"><p class="lt-line"><span class="lt-when"></span><span class="lt-pr" hidden></span></p><p class="lt-up" hidden></p><p class="lt-hint" hidden></p></div><div class="sets"><div class="set-labels"><span data-i18n="set.label.set">Serie</span><span data-i18n="set.label.prev">Ant.</span><span>kg</span><span data-i18n="set.label.reps">Reps</span><span></span></div><div class="set-rows"></div></div><div class="card-foot"><button class="add-set" data-i18n="set.add">+ Añadir serie</button><button class="remove-exercise" type="button" data-i18n="exercise.remove">Quitar movimiento</button></div><button class="next-exercise" type="button"></button></div></div></article></template>
-<template id="setTemplate"><div class="set-row"><button type="button" class="set-number"></button><button type="button" class="set-prev" disabled></button><input class="set-weight" inputmode="decimal" enterkeyhint="next" type="text" pattern="[0-9]*[.,]?[0-9]*" placeholder="kg"/><input class="set-reps" inputmode="numeric" enterkeyhint="done" type="number" min="0" step="1" placeholder="reps"/><button class="remove-set" data-i18n-title="set.removeTitle">×</button></div></template>
-<script src="src/js/config.js?v=57"></script>
-<script src="src/js/i18n.js?v=57"></script>
-<script src="src/js/cardio.js?v=57"></script>
-<script src="src/js/app.js?v=57"></script>
-<script src="src/js/backup.js?v=57"></script>
-<script src="src/js/drive.js?v=57"></script>
-<script src="src/js/routines.js?v=57"></script>
-<script src="src/js/settings.js?v=57"></script>
+<template id="setTemplate"><div class="set-row"><button type="button" class="set-number"></button><button type="button" class="set-prev" disabled></button><input class="set-weight" inputmode="decimal" enterkeyhint="next" type="text" pattern="[0-9]*[.,]?[0-9]*" placeholder="kg"/><input class="set-reps" inputmode="numeric" enterkeyhint="done" type="number" min="0" step="1" placeholder="reps"/><button class="remove-set" data-i18n-title="set.removeTitle">×</button><span class="swipe-back" aria-hidden="true"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></span></div></template>
+<script src="src/js/config.js?v=58"></script>
+<script src="src/js/i18n.js?v=58"></script>
+<script src="src/js/cardio.js?v=58"></script>
+<script src="src/js/app.js?v=58"></script>
+<script src="src/js/backup.js?v=58"></script>
+<script src="src/js/drive.js?v=58"></script>
+<script src="src/js/routines.js?v=58"></script>
+<script src="src/js/settings.js?v=58"></script>
 </body></html>
