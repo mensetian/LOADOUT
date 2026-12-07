@@ -533,6 +533,15 @@ function run(frameWindow) {
       equal(w.restFill(10, 0), 0, 'sin total');
     });
 
+    group('DESLIZAR');
+    test('borra solo un deslizar largo a la izquierda', () => {
+      equal(w.swipeDecision(-120, 10, 360), 'delete', 'largo');
+      equal(w.swipeDecision(-40, 5, 360), 'cancel', 'corto');
+      equal(w.swipeDecision(-120, 150, 360), 'scroll', 'vertical');
+      equal(w.swipeDecision(-80, 0, 200), 'delete', '35 % de 200');
+      equal(w.swipeDecision(120, 0, 360), 'cancel', 'a la derecha no borra');
+    });
+
     group('LO DE HOY COMO RUTINA');
     test('el plan sale de lo hecho: orden, series y reps, sin peso', () => {
       equal(w.planFromSession([move('Press', [[60, 10], [60, 0]]), move('Vacío', [[20, 0]])]),

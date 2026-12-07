@@ -148,3 +148,9 @@ body.has-restbar .app-shell{padding-bottom:calc(var(--botnav) + var(--safe-b) + 
   body.has-restbar .toast{bottom:92px}
 }
 @media(prefers-reduced-motion:reduce){.rest-main::before{transition:none}.rest-bar.just-started .rest-main{animation:none}}
+
+/* --- Etapa 2 · deslizar una serie a la izquierda para borrarla --- */
+#exerciseList .set-row{position:relative;touch-action:pan-y;transition:transform .2s ease}
+#exerciseList .set-row.is-swiping{transform:translateX(var(--sx,0));transition:none}
+#exerciseList .set-row.is-swiping::after{content:'';position:absolute;top:0;bottom:0;left:100%;width:calc(-1 * var(--sx,0px));border-radius:12px;background:var(--red)}
+@media(prefers-reduced-motion:reduce){#exerciseList .set-row{transition:none}}

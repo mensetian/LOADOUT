@@ -903,6 +903,43 @@ function addSet(card, values = {}) {
       box.insertBefore(node, after?.parentElement === box ? after : null); afterRemove();
     }});
   };
+  bindSwipe(node);
+}
+// Deslizar una serie a la izquierda la borra por el mismo camino que la ×.
+function swipeDecision(dx, dy, width) {
+  if (Math.abs(dy) > Math.abs(dx)) return 'scroll';
+  return dx <= -Math.min(96, width * 0.35) ? 'delete' : 'cancel';
+}
+function bindSwipe(row) {
+  let sx = 0, sy = 0, dx = 0, dy = 0, id = null, sliding = false, swallow = false;
+  const reset = () => { row.classList.remove('is-swiping'); row.style.removeProperty('--sx'); id = null; sliding = false; };
+  row.addEventListener('pointerdown', e => {
+    // Solo en Entrenar: el editor de rutinas y el modo editar usan otras filas o listas.
+    if (!row.closest('#exerciseList') || e.button > 0) return;
+    id = e.pointerId; sx = e.clientX; sy = e.clientY; dx = dy = 0; sliding = false;
+  });
+  row.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    if (!sliding) {
+      if (Math.hypot(dx, dy) < 8) return;                 // menos de 8 px es un toque
+      if (Math.abs(dy) > Math.abs(dx) || dx > 0) { id = null; return; } // bajar la página
+      sliding = true; row.classList.add('is-swiping');
+      try { row.setPointerCapture(id); } catch {}
+    }
+    row.style.setProperty('--sx', `${Math.min(0, dx)}px`);
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    const was = sliding, w = row.getBoundingClientRect().width;
+    reset();
+    if (!was) return;
+    if (e.type === 'pointerup' && swipeDecision(dx, dy, w) === 'delete') { $('.remove-set', row).click(); return; }
+    swallow = true; setTimeout(() => { swallow = false; }, 400);
+  };
+  row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
+  // Tras un deslizar el navegador manda un click al soltar: que no escriba en la serie.
+  row.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
 }
 const REORDER_HINT_KEY = 'loadout-reorder-hint';
 // El aviso es uno solo para CAPTURAR y RUTINAS: aprendido el gesto en una, no
@@ -1965,7 +2002,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
