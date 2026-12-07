@@ -566,9 +566,9 @@ body.modal-open{overflow:hidden}
 
 /* --- Tacto y movimiento ----------------------------------------------------- */
 /* Plegar/desplegar desliza en vez de saltar: la fila del grid va de 0fr a 1fr.
-   El padding/margen negativo evita que overflow:hidden recorte los anillos de foco. */
+   El padding/margen negativo (8px) evita que overflow:hidden recorte los anillos de foco y el borde de la serie actual, que sobresale 6px. */
 .card-body{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s cubic-bezier(.22,1,.36,1)}
-.card-body-in{min-height:0;overflow:hidden;margin:0 -4px;padding:0 4px;visibility:visible;transition:visibility 0s}
+.card-body-in{min-height:0;overflow:hidden;margin:0 -8px;padding:0 8px;visibility:visible;transition:visibility 0s}
 .card-body-in::after{content:'';display:block;height:3px} /* aire para el anillo de foco de abajo; como es contenido, plegada mide 0 */
 .exercise-card.is-collapsed .card-body{grid-template-rows:0fr}
 /* Plegada, su contenido tampoco se alcanza con el teclado (espera a que cierre). */
