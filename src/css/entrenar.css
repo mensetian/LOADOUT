@@ -81,3 +81,40 @@ body.dark .set-row .set-weight,body.dark .set-row .set-reps,body.dark .set-numbe
 body.dark .set-row .set-weight::placeholder,body.dark .set-row .set-reps::placeholder{color:#8a8f99}
 body.dark .set-row.is-filled .set-number::before{color:#fff}
 body.dark .next-exercise{color:#fff}
+
+/* --- Etapa 2 · cabecera fija de Entrenar, hoja de rutina y menú ⋯ --- */
+.session-head{position:sticky;z-index:20;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-34px 0 14px;padding:10px 0;background:var(--bg)}
+.sh-left{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.sh-right{display:flex;align-items:center;gap:8px;flex:none}
+.session-head .date-slot{width:auto}
+.session-head .date-chip{min-height:28px;padding:0;border:0;background:none;color:var(--muted);font:500 13px var(--display);letter-spacing:0;text-transform:none}
+.session-head .date-chip.is-past{color:var(--red)}
+.session-head .dc-cap{display:none}
+.session-head .date-reset{width:28px;height:28px;border:0;font-size:15px}
+.routine-open{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:var(--tap);padding:0;border:0;background:none;color:var(--ink);font:700 22px var(--display);cursor:pointer;text-align:left}
+.routine-open #routineOpenLabel{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.routine-open [aria-hidden]{color:var(--muted);font-size:15px}
+.head-count{display:flex;flex-direction:column;align-items:flex-end;gap:5px;color:var(--muted);font:500 12px var(--display);white-space:nowrap}
+.head-bar{--p:0;width:96px;height:4px;border-radius:2px;background:linear-gradient(var(--hot),var(--hot)) 0/calc(var(--p)*100%) 100% no-repeat var(--line)}
+.more-button{position:relative;width:var(--tap);height:var(--tap);border:0;border-radius:50%;background:var(--panel);color:var(--ink);font:700 20px var(--display);cursor:pointer;anchor-name:--more}
+.more-button.has-alert::after{content:'';position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--red)}
+.more-menu{inset:auto;position-anchor:--more;top:anchor(bottom);right:anchor(right);margin:6px 0 0;min-width:210px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 12px 32px #0008}
+.more-menu:not(:popover-open){display:none}
+.more-menu{display:flex;flex-direction:column}
+.more-menu button{min-height:var(--tap);padding:0 14px;border:0;border-radius:10px;background:none;color:inherit;font:500 15px var(--display);text-align:left;cursor:pointer}
+.more-menu button:hover,.more-menu button:focus-visible{background:var(--panel2)}
+.more-menu .is-danger{margin-top:6px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;color:var(--red)}
+@supports not (position-anchor:--more){.more-menu{position:fixed;top:64px;right:12px;left:auto}}
+.sheet{width:min(560px,100%);max-width:100%;max-height:85vh;margin:auto auto 0;padding:18px 16px calc(18px + var(--safe-b));border:0;border-radius:22px 22px 0 0;background:var(--panel);color:var(--ink)}
+.sheet::backdrop{background:#0009}
+.sheet .capture-mode{margin-bottom:14px}
+.sheet>label{display:block;margin-bottom:6px;color:var(--muted);font:500 13px var(--display)}
+.sheet .routine-field{width:100%}
+.sheet .routine-panel{position:static;max-height:50vh;margin-top:8px}
+/* Entrenar fuerza: la cabecera reemplaza al título; con movimientos, lo global se esconde. */
+body.on-capture #sessionView>.section-heading,#sessionView .routine-bar{display:none}
+body.on-capture.has-moves .topbar,body.on-capture.has-moves #streakBar,body.on-capture.has-moves #backupAlert{display:none}
+#sessionView:has(#cardioPanel:not([hidden])) .session-head :is(.date-slot,.head-count){display:none}
+.sheet .routine-field{flex-wrap:wrap}.sheet .routine-panel{flex-basis:100%}
+.sheet #sessionName{flex:1;min-width:0;min-height:var(--tap);padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);font:16px var(--display)}
+.sheet #sessionName:focus{outline:none;border-color:var(--hot)}

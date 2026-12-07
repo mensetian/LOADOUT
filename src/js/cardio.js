@@ -158,6 +158,8 @@ function setCaptureMode(mode) {
   });
   // El botón "Finalizar sesión" y el resumen en vivo son de fuerza: estorban en cardio.
   paintSessionChrome();
+  paintRoutineHead(); syncChrome();
+  if (captureMode === 'cardio') closeRoutineSheet();
 }
 
 // --- Ficha para el LOG ------------------------------------------------------

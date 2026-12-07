@@ -294,10 +294,10 @@ async function openRoutine(name) {
   const tpl=planFor(name);
   if(tpl) return applyTemplate(tpl.id);
   const prev=lastSessionByRoutine(name);
-  closeRoutinePanel();
+  closeRoutinePanel(); closeRoutineSheet();
   if(!prev){ pickRoutine(name); return; }
   if(listEl().children.length && !(await showConfirm(t('routine.loadConfirm'), {danger:true, okText:t('routine.loadOk')}))) return;
-  $('#sessionName').value=name; if(activeSession) activeSession.name=name;
+  $('#sessionName').value=name; if(activeSession) activeSession.name=name; paintRoutineHead();
   listEl().innerHTML=''; if(emptyEl()) emptyEl().hidden=true;
   // Se cargan colapsados: solo trabajas uno a la vez, lo abres cuando te toca.
   // La rutina pone la estructura (qué movimientos, cuántas series); los números
@@ -325,15 +325,46 @@ function closeRoutinePanel() {
 function pickRoutine(name) {
   $('#sessionName').value=name;
   if(activeSession) activeSession.name=name;
-  closeRoutinePanel();
+  closeRoutinePanel(); closeRoutineSheet(); paintRoutineHead();
+}
+// Hoja de rutina: el campo, su lista y Fuerza/Cardio viven en un <dialog> que se
+// abre desde «Rutina ▾» de la cabecera. Cerrar la lista no cierra la hoja.
+function openRoutineSheet() {
+  const d=$('#routineSheet'); if(!d) return;
+  if(!d.open) d.showModal();
+  openRoutinePanel();
+}
+function closeRoutineSheet() { const d=$('#routineSheet'); if(d?.open) d.close(); }
+function paintRoutineHead() {
+  const el=$('#routineOpenLabel'); if(!el) return;
+  const name=$('#sessionName').value.trim();
+  el.textContent = captureMode==='cardio' ? t('capture.cardio') : (name || t('head.pickRoutine'));
+}
+// Cuenta de la cabecera: filas de todas las tarjetas, las que ya tienen reps y
+// el tonelaje tecleado (en la unidad que se ve, como el resumen en vivo).
+function headStats(list) {
+  let done=0, total=0, vol=0;
+  list.forEach(card=>$$('.set-row',card).forEach(r=>{
+    total++;
+    const w=num($('.set-weight',r).value)||0, reps=num($('.set-reps',r).value)||0;
+    if(reps) done++;
+    vol+=w*reps;
+  }));
+  return {done,total,vol};
+}
+// Clases del cuerpo que deciden qué se ve alrededor de Entrenar.
+function syncChrome() {
+  const onSession=!!$('#sessionView.active');
+  document.body.classList.toggle('on-capture', onSession && captureMode!=='cardio' && !editingSession);
+  document.body.classList.toggle('has-moves', cards().length>0);
 }
 // Cargar una plantilla llena la sesión con sus movimientos colapsados y sus
 // pesos previstos como marca a superar, igual que "cargar rutina anterior".
 async function applyTemplate(id) {
   const tpl=templates.find(x=>x.id===id); if(!tpl) return;
-  closeRoutinePanel();
+  closeRoutinePanel(); closeRoutineSheet();
   if(listEl().children.length && !(await showConfirm(t('routine.loadConfirm'), {danger:true, okText:t('routine.loadOk')}))) return;
-  $('#sessionName').value=tpl.name; if(activeSession) activeSession.name=tpl.name;
+  $('#sessionName').value=tpl.name; if(activeSession) activeSession.name=tpl.name; paintRoutineHead();
   listEl().innerHTML=''; if(emptyEl()) emptyEl().hidden=true;
   // El plan aporta solo estructura: qué movimientos, cuántas series, cuántas
   // reps. El peso a superar sale siempre de la última sesión.
@@ -1150,6 +1181,7 @@ function renderActiveSession() {
   if (!activeSession) activeSession = makeSession();
   paintSessionChrome();
   $('#sessionName').value = activeSession.name || '';
+  paintRoutineHead();
   $('#sessionDate').value = activeSession.date || todayKey();
   refreshDatalists();
   if (!activeSession.exercises.length) { $('#sessionEmpty').hidden = false; }
@@ -1179,7 +1211,7 @@ function paintDateChip() {
   const chip = $('#sessionDateChip'), label = $('#sessionDateLabel'), reset = $('#sessionDateReset');
   if (!chip) return;
   const d = activeSession?.date || todayKey(), hoy = d === todayKey();
-  label.textContent = hoy ? t('session.today') : dateShort(d).toUpperCase();
+  label.textContent = hoy ? t('session.today') : dateShort(d);
   chip.classList.toggle('is-past', !hoy);
   reset.hidden = hoy;
   reset.title = t('session.backToToday');
@@ -1211,19 +1243,21 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 function renderLiveSummary() {
   const root = $('#liveSummary'); if (!root || editingSession) return; // el panel en vivo es de CAPTURAR
   const list = cards();
+  const nf = n => Math.round(n).toLocaleString(dateLocale());
+  // Solo lo tecleado: el objetivo pendiente no es tonelaje levantado.
+  const hs = headStats(list), vol = hs.vol;
+  const hc = $('#headCount');
+  if (hc) { hc.textContent = t('head.count', { done: hs.done, total: hs.total, kg: nf(vol), unit: unitLabel() });
+    $('#headBar').style.setProperty('--p', hs.total ? hs.done / hs.total : 0); }
+  syncChrome();
   if (!list.length) { root.hidden = true; return; }
-  let done = 0, sets = 0, vol = 0;
+  let done = 0, sets = 0;
   list.forEach(card => {
     if (card.classList.contains('is-done')) done++;
     $$('.set-row', card).forEach(r => {
-      // Solo lo tecleado: el objetivo pendiente no es tonelaje levantado.
-      const w = num($('.set-weight', r).value) || 0;
-      const reps = num($('.set-reps', r).value) || 0;
-      if (w || reps) sets++;
-      vol += w * reps;
+      if (num($('.set-weight', r).value) || num($('.set-reps', r).value)) sets++;
     });
   });
-  const nf = n => Math.round(n).toLocaleString(dateLocale());
   root.hidden = false;
   root.innerHTML = `<span class="ls-title">${t('live.title')}</span><div class="ls-grid">`
     + `<div class="ls-cell"><b>${done}/${list.length}</b><i>${t('live.moves')}</i></div>`
@@ -1916,19 +1950,26 @@ $('#editSave').onclick=saveEditing;
 $('#editDelete').onclick=deleteEditing;
 $('#editAddExercise').onclick=()=>{ $('#editList').insertAdjacentHTML('beforeend', esRow()); bindEditRows(); };
 $('#editDate').onchange=()=>{ if(editingSession && $('#editDate').value) editingSession.date=$('#editDate').value; };
-$('#sessionName').oninput=()=>{ if(activeSession)activeSession.name=$('#sessionName').value; openRoutinePanel(); saveDraft(); };
+$('#sessionName').oninput=()=>{ if(activeSession)activeSession.name=$('#sessionName').value; openRoutinePanel(); paintRoutineHead(); saveDraft(); };
 // Cualquier tecleo en series/nombres del ejercicio persiste el borrador.
 $('#exerciseList').addEventListener('input', saveDraft);
 
 $('#sessionName').onfocus=openRoutinePanel;
 $('#sessionName').onkeydown=e=>{
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if($('#routinePanel').hidden)openRoutinePanel(); moveRoutineHighlight(e.key==='ArrowDown'?1:-1); return; }
-  if(e.key==='Enter'){ const active=$('.routine-option.is-active'); if(active){ e.preventDefault(); openRoutine(active.dataset.name); } else closeRoutinePanel(); return; }
+  if(e.key==='Enter'){ const active=$('.routine-option.is-active'); e.preventDefault(); if(active) openRoutine(active.dataset.name); else pickRoutine($('#sessionName').value); return; }
   if(e.key==='Escape') closeRoutinePanel();
 };
 $('#routineToggle').onclick=()=>{ if($('#routinePanel').hidden){ openRoutinePanel(); $('#sessionName').focus(); } else closeRoutinePanel(); };
 // Cerrar al tocar fuera del campo.
-document.addEventListener('click',e=>{ if(!e.target.closest('.routine-field')) closeRoutinePanel(); });
+// Dentro de la hoja la lista queda abierta; el toque en «Rutina ▾» la abre.
+document.addEventListener('click',e=>{ if(!e.target.closest('.routine-field, #routineSheet, #routineOpen')) closeRoutinePanel(); });
+$('#routineOpen').onclick=openRoutineSheet;
+// Toque en el fondo (fuera de la caja de la hoja) la cierra; Esc la cierra el navegador.
+$('#routineSheet').addEventListener('click',e=>{ if(e.target!==e.currentTarget) return; const r=e.currentTarget.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) closeRoutineSheet(); });
+// Menú ⋯: cada opción reenvía el toque al botón de siempre, así la lógica no cambia.
+$$('#moreMenu [data-forward]').forEach(b=>b.onclick=()=>{ $('#moreMenu').hidePopover?.(); $('#'+b.dataset.forward)?.click(); });
 $('#clearSession').onclick=async ()=>{
   if(!listEl().children.length)return;
   if(!(await showConfirm(t('session.clearConfirm'), {danger:true, okText:t('session.clearOk')})))return;
@@ -1947,6 +1988,7 @@ $$('.tab').forEach(tab=>tab.onclick=async()=>{
   $$('.tab').forEach(x=>x.classList.toggle('active',x===tab));
   $$('.view').forEach(v=>v.classList.toggle('active',v.id===`${tab.dataset.view}View`));
   window.scrollTo({top:0,behavior:'instant'});
+  syncChrome();
   if(tab.dataset.view==='progress')populateProgress();if(tab.dataset.view==='history')renderHistory();if(tab.dataset.view==='records')renderPRs();if(tab.dataset.view==='config')window.renderConfig?.();
 });
 $('#historySearch').oninput=renderHistory; $('#historyPeriod').onchange=renderHistory; $('#progressExercise').onchange=renderProgress; $('#themeButton').onclick=()=>document.body.classList.toggle('dark');
@@ -1981,7 +2023,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },

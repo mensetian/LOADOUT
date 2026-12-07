@@ -504,6 +504,27 @@ function run(frameWindow) {
       equal([...card.querySelectorAll('.set-number')].map(n => n.textContent), ['1', '2', '3'], 'sin cero delante');
     });
 
+    group('CABECERA');
+    {
+      const mk = n => { const c = frameWindow.document.querySelector('#exerciseTemplate').content.firstElementChild.cloneNode(true); for (let i = 0; i < n; i++) w.addSet(c); return [c, [...c.querySelectorAll('.set-row')]]; };
+      const put = (r, kg, reps) => { r.querySelector('.set-weight').value = kg; r.querySelector('.set-reps').value = reps; };
+      test('series hechas, totales y kg', () => {
+        const [a, ra] = mk(2), [b, rb] = mk(1);
+        put(ra[0], '60', '10'); put(ra[1], '60', '8'); put(rb[0], '', '');
+        const s = w.headStats([a, b]);
+        equal(s.done, 2, 'hechas'); equal(s.total, 3, 'totales'); equal(s.vol, 1080, 'kg');
+      });
+      test('peso sin reps no cuenta como hecha', () => {
+        const [a, ra] = mk(1); put(ra[0], '50', '');
+        const s = w.headStats([a]);
+        equal(s.total, 1, 'total'); equal(s.done, 0, 'hechas'); equal(s.vol, 0, 'kg');
+      });
+      test('lista vacía', () => {
+        const s = w.headStats([]);
+        equal(s.done + s.total + s.vol, 0, 'todo en cero');
+      });
+    }
+
     group('LO DE HOY COMO RUTINA');
     test('el plan sale de lo hecho: orden, series y reps, sin peso', () => {
       equal(w.planFromSession([move('Press', [[60, 10], [60, 0]]), move('Vacío', [[20, 0]])]),

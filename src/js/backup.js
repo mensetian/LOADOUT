@@ -142,6 +142,8 @@ function renderBackupAlert() {
   const days = daysSinceBackup();
   const show = hasDataAtRisk() && days >= BACKUP_WARN_DAYS;
   el.hidden = !show;
+  document.querySelector('#moreButton')?.classList.toggle('has-alert', show);
+  const mb = document.querySelector('#moreBackup'); if (mb) mb.hidden = !show;
   if (!show) return;
   el.classList.toggle('is-critical', days >= BACKUP_NAG_DAYS);
   document.querySelector('#backupAlertText').textContent =
