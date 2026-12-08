@@ -407,8 +407,6 @@ body.modal-open{overflow:hidden}
 /* ==========================================================================
    CARDIO · capturador propio y ficha en el LOG
    ========================================================================== */
-.capture-mode{margin:0 0 16px;justify-content:flex-start}
-.capture-mode button{min-width:96px;font-size:12px}
 .cardio-panel{padding:18px 0 0}
 .cardio-form{max-width:640px;padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
 .cardio-form .section-legend{margin:0 0 6px}

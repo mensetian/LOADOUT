@@ -284,7 +284,10 @@ function renderRoutinePanel(filter='') {
       : t('routine.empty.none')}</p>`;
     return;
   }
-  panel.innerHTML=items.map(r=>`<button type="button" class="routine-option" role="option" data-name="${escapeHtml(r.name)}"><span class="routine-option-name">${escapeHtml(r.name)}</span><span class="routine-option-meta">${routineMeta(r)}</span></button>`).join('');
+  // Mismos grupos que «Antes de empezar»: primero las plantillas, después las recientes.
+  const opt=r=>`<button type="button" class="routine-option" role="option" data-name="${escapeHtml(r.name)}"><span class="routine-option-name">${escapeHtml(r.name)}</span><span class="routine-option-meta">${routineMeta(r)}</span></button>`;
+  const group=(key,list)=>list.length?`<p class="home-lab" role="presentation">${t(key)}</p>${list.map(opt).join('')}`:'';
+  panel.innerHTML=group('home.plans',items.filter(r=>r.planned))+group('home.recent',items.filter(r=>!r.planned));
   $$('.routine-option',panel).forEach(b=>b.onclick=()=>openRoutine(b.dataset.name));
 }
 // «Antes de empezar»: las plantillas van todas (son pocas y elegidas); de las
@@ -338,8 +341,10 @@ async function openRoutine(name) {
   if(!listEl().children.length)if(emptyEl()) emptyEl().hidden=false;
   saveDraft();
 }
-function openRoutinePanel() {
-  renderRoutinePanel($('#sessionName').value);
+// Al abrir se ven todas; solo al escribir se filtra. Antes filtraba por el nombre
+// ya puesto y la hoja mostraba únicamente la rutina en curso.
+function openRoutinePanel(filter='') {
+  renderRoutinePanel(filter);
   $('#routinePanel').hidden=false; $('#sessionName').setAttribute('aria-expanded','true');
 }
 function closeRoutinePanel() {
@@ -361,7 +366,11 @@ function closeRoutineSheet() { const d=$('#routineSheet'); if(d?.open) d.close()
 function paintRoutineHead() {
   const el=$('#routineOpenLabel'); if(!el) return;
   const name=$('#sessionName').value.trim();
-  el.textContent = captureMode==='cardio' ? t('head.cardio') : (name || t('head.pickRoutine'));
+  const cardio=captureMode==='cardio';
+  el.textContent = cardio ? t('head.cardio') : (name || t('head.pickRoutine'));
+  // En cardio no hay rutina que elegir: el título queda quieto y al lado va la vuelta a fuerza.
+  $('#routineOpen').disabled=cardio; $('#routineOpenArrow').hidden=cardio;
+  $('#backStrength').hidden=!cardio; $('#moreCardio').hidden=cardio;
 }
 // Cuenta de la cabecera: filas de todas las tarjetas, las que ya tienen reps y
 // el tonelaje tecleado (en la unidad que se ve, como el resumen en vivo).
@@ -2035,11 +2044,11 @@ $('#editSave').onclick=saveEditing;
 $('#editDelete').onclick=deleteEditing;
 $('#editAddExercise').onclick=()=>{ $('#editList').insertAdjacentHTML('beforeend', esRow()); bindEditRows(); };
 $('#editDate').onchange=()=>{ if(editingSession && $('#editDate').value) editingSession.date=$('#editDate').value; };
-$('#sessionName').oninput=()=>{ if(activeSession)activeSession.name=$('#sessionName').value; openRoutinePanel(); paintRoutineHead(); saveDraft(); };
+$('#sessionName').oninput=()=>{ if(activeSession)activeSession.name=$('#sessionName').value; openRoutinePanel($('#sessionName').value); paintRoutineHead(); saveDraft(); };
 // Cualquier tecleo en series/nombres del ejercicio persiste el borrador.
 $('#exerciseList').addEventListener('input', saveDraft);
 
-$('#sessionName').onfocus=openRoutinePanel;
+$('#sessionName').onfocus=()=>openRoutinePanel();
 $('#sessionName').onkeydown=e=>{
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if($('#routinePanel').hidden)openRoutinePanel(); moveRoutineHighlight(e.key==='ArrowDown'?1:-1); return; }
   if(e.key==='Enter'){ const active=$('.routine-option.is-active'); e.preventDefault(); if(active) openRoutine(active.dataset.name); else pickRoutine($('#sessionName').value); return; }
@@ -2050,6 +2059,8 @@ $('#routineToggle').onclick=()=>{ if($('#routinePanel').hidden){ openRoutinePane
 // Dentro de la hoja la lista queda abierta; el toque en «Rutina ▾» la abre.
 document.addEventListener('click',e=>{ if(!e.target.closest('.routine-field, #routineSheet, #routineOpen')) closeRoutinePanel(); });
 $('#routineOpen').onclick=openRoutineSheet;
+$('#backStrength').onclick=()=>setCaptureMode('strength');
+$('#moreCardio').onclick=()=>{ $('#moreMenu').hidePopover?.(); setCaptureMode('cardio'); };
 // Toque en el fondo (fuera de la caja de la hoja) la cierra; Esc la cierra el navegador.
 $('#routineSheet').addEventListener('click',e=>{ if(e.target!==e.currentTarget) return; const r=e.currentTarget.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) closeRoutineSheet(); });

@@ -151,11 +151,6 @@ function setCaptureMode(mode) {
   captureMode = mode === 'cardio' ? 'cardio' : 'strength';
   document.querySelector('#strengthPanel').hidden = captureMode !== 'strength';
   document.querySelector('#cardioPanel').hidden = captureMode !== 'cardio';
-  document.querySelectorAll('#captureMode button').forEach(b => {
-    const on = b.dataset.mode === captureMode;
-    b.classList.toggle('is-active', on);
-    b.setAttribute('aria-pressed', on);
-  });
   // El botón "Finalizar sesión" y el resumen en vivo son de fuerza: estorban en cardio.
   paintSessionChrome();
   paintRoutineHead(); syncChrome();
@@ -258,7 +253,6 @@ function closeActivityAc() {
 }
 
 // --- Cableado (seguro en el arranque: no llama a nada de app.js) ------------
-document.querySelectorAll('#captureMode button').forEach(b => b.onclick = () => setCaptureMode(b.dataset.mode));
 const cardioActivityInput = document.querySelector('#cardioActivity');
 cardioActivityInput.oninput = renderActivityAc;
 cardioActivityInput.onfocus = renderActivityAc;

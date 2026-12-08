@@ -102,7 +102,7 @@ body.dark .set-row .set-weight,body.dark .set-row .set-reps,body.dark .set-numbe
 @supports not (position-anchor:--more){.more-menu{position:fixed;top:64px;right:12px;left:auto}}
 .sheet{width:min(560px,100%);max-width:100%;max-height:85vh;margin:auto auto 0;padding:18px 16px calc(18px + var(--safe-b));border:0;border-radius:22px 22px 0 0;background:var(--panel);color:var(--ink)}
 .sheet::backdrop{background:rgba(0,0,0,.56)}
-.sheet .capture-mode{margin-bottom:14px}
+
 .sheet>label{display:block;margin-bottom:6px;color:var(--muted);font:500 13px var(--display)}
 .sheet .routine-field{width:100%}
 .sheet .routine-panel{position:static;max-height:50vh;margin-top:8px}
@@ -343,3 +343,10 @@ body:not(.has-moves) #addExercise{display:none}
 .backup-card p,.backup-status,.drive-status{font:13px/1.5 var(--display)}
 #configView .secondary-button,#configView .primary-button{border-radius:999px;font:600 14px var(--display);letter-spacing:0;text-transform:none}
 #cardioStats .no-data{margin:0;padding:20px;border-radius:22px;background:var(--panel);font:15px/1.5 var(--display);text-align:left}
+
+/* Cardio con una sesión de fuerza a medias: el título no abre nada y al lado va la vuelta a fuerza. */
+.routine-open:disabled{cursor:default}
+.back-strength{min-height:36px;margin-left:10px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font:600 13px var(--display);cursor:pointer;vertical-align:middle}
+body:not(.has-moves) .back-strength{display:none}
+#routinePanel .home-lab{margin:12px 4px 6px}
+#routinePanel .home-lab:first-child{margin-top:4px}
