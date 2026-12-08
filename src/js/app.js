@@ -355,11 +355,12 @@ function pickRoutine(name) {
   if(activeSession) activeSession.name=name;
   closeRoutinePanel(); closeRoutineSheet(); paintRoutineHead();
 }
-// Hoja de rutina: el campo, su lista y Fuerza/Cardio viven en un <dialog> que se
+// Hoja de rutina: el campo y su lista viven en un <dialog> que se
 // abre desde «Rutina ▾» de la cabecera. Cerrar la lista no cierra la hoja.
 function openRoutineSheet() {
   const d=$('#routineSheet'); if(!d) return;
-  if(!d.open) d.showModal();
+  // showModal enfoca el campo y en el teléfono abre el teclado: el foco va a la hoja.
+  if(!d.open){ d.showModal(); d.focus(); }
   openRoutinePanel();
 }
 function closeRoutineSheet() { const d=$('#routineSheet'); if(d?.open) d.close(); }
