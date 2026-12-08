@@ -220,6 +220,8 @@ body:not(.has-moves) #addExercise{display:none}
 
 /* --- Etapa 4 · el marco: sin barra vieja en el teléfono, aviso de respaldo en tarjeta, títulos como Entrenar --- */
 @media(max-width:1023px){.topbar,#streakBar{display:none}}
+/* La semana vive solo en «Antes de empezar» (especificación): en escritorio tampoco va arriba de las otras pestañas. */
+#streakBar{display:none}
 .backup-alert{width:auto;margin:12px clamp(17px,5vw,80px) 0;padding:12px 12px 12px 16px;border:0;border-radius:18px;font:13px/1.4 var(--display)}
 .backup-alert .ba-action{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 16px;border:0;border-radius:999px;background:var(--hot);color:var(--on-hot);font:700 13px var(--display)}
 .backup-alert.is-critical .ba-action{background:var(--red);color:var(--on-hot)}

@@ -336,8 +336,10 @@ body.modal-open{overflow:hidden}
    RÉCORDS · rejilla de 2 columnas en desktop
    ========================================================================== */
 @media(min-width:960px){
-  .pr-rows{display:grid;grid-template-columns:1fr 1fr;gap:0 1px;background:var(--line)}
-  .pr-rows .pr-row{background:var(--panel)}
+  .pr-rows{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  /* El separador va en la fila: con el fondo de la rejilla, una cantidad impar dejaba una celda gris vacía. */
+  .pr-rows .pr-row:nth-child(even){border-left:1px solid var(--line)}
+  .pr-rows .pr-row:nth-last-child(2):nth-child(odd){border-bottom:0}
 }
 
 /* ==========================================================================

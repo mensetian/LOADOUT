@@ -33,7 +33,7 @@ const I18N = {
     'streak.cap': 'DE RACHA',
     'streak.unit': 'SEMANAS',
     'streak.unit1': 'SEMANA',
-    'streak.cold': 'EMPEZÁ HOY',
+    'streak.cold': 'EMPIEZA HOY',
     'streak.week': '{n} de 7 días entrenados esta semana',
     'streak.aria': 'Constancia: racha semanal y semana en curso',
     'streak.both': 'FUERZA + CARDIO',

@@ -2,7 +2,12 @@
 // OJO: al subirla, cambiar también el `?v=` de index.html al MISMO número (hay un
 // test que lo vigila). Es lo que impide que un teléfono junte el HTML nuevo con
 // el JS viejo: Chrome guarda los .js en memoria y ni le pregunta a este worker.
-const CACHE = 'loadout-v65';
+const CACHE = 'loadout-v66';
+// La letra (Space Grotesk) viene de Google: va en una caché aparte que no se borra al
+// subir de versión, así la app conserva su letra sin conexión aunque el teléfono
+// haya limpiado la caché del navegador.
+const FONTS = 'loadout-fonts';
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const ASSETS = ['./', './index.html', './manifest.json', './src/css/styles.css', './src/css/entrenar.css',
   './src/js/config.js', './src/js/i18n.js', './src/js/cardio.js', './src/js/app.js', './src/js/backup.js', './src/js/drive.js', './src/js/settings.js', './src/js/routines.js', './src/img/icon.svg',
   './src/img/icon-180.png', './src/img/icon-192.png', './src/img/icon-512.png', './src/img/icon-maskable-512.png'];
@@ -17,7 +22,7 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== FONTS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Tocar la notificación de fin de descanso vuelve a la app (o la abre si estaba cerrada).
@@ -36,6 +41,16 @@ self.addEventListener('notificationclick', e => {
 // por URL porque una navegación no admite opciones sobre su propia Request.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Letra: caché primero (la URL de la hoja no cambia y los archivos de fuente son
+  // inmutables); si no está, se baja y se guarda. El <link> lleva `crossorigin`
+  // para que la respuesta no sea opaca y se pueda comprobar `ok`.
+  if (FONT_HOSTS.includes(new URL(e.request.url).hostname)) {
+    e.respondWith(caches.open(FONTS).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(res => {
+      if (res.ok) c.put(e.request, res.clone());
+      return res;
+    }))));
+    return;
+  }
   // Peticiones a otros dominios (Google Identity, Drive API) van directas a la red.
   if (new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
