@@ -444,7 +444,7 @@ const I18N = {
     'cardio.noDetail': 'Sin detalles añadidos.',
     'cardio.tag': 'CARDIO',
     'cardio.statsTitle': 'Cardio',
-    'cardio.noStats': 'Registra tu primer cardio para ver el acumulado.',
+    'cardio.noStats': 'Registrá tu primer cardio para ver el acumulado.',
     'cardio.stat.count': 'Sesiones de cardio',
     'cardio.stat.minutes': 'Minutos totales',
     'cardio.stat.week': 'Últimos 7 días',

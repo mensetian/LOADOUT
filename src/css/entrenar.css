@@ -289,6 +289,7 @@ body:not(.has-moves) #addExercise{display:none}
 .rc-meta{font:13px var(--display)}
 .rc-actions{flex-wrap:wrap;gap:8px}
 .rc-actions .secondary-button{flex:0 1 auto;white-space:nowrap}
+.rc-actions [data-update]{flex-basis:100%}
 .routine-card .secondary-button,.routine-editor .secondary-button,#routinesView .section-heading .primary-button,.edit-footer .secondary-button,.edit-footer .finish-button{min-height:var(--tap);padding:0 18px;border-radius:999px;font:600 14px var(--display);letter-spacing:0;text-transform:none}
 .routine-card .secondary-button:not(.danger-btn),.routine-editor .secondary-button:not(.danger-btn){border:0;background:var(--panel2);color:var(--ink)}
 .routine-card .secondary-button.danger-btn,.edit-footer .secondary-button.danger-btn{border:1px solid var(--red);background:transparent;color:var(--red)}
@@ -339,3 +340,4 @@ body:not(.has-moves) #addExercise{display:none}
 .backup-card strong{font:600 15px var(--display);text-transform:none}
 .backup-card p,.backup-status,.drive-status{font:13px/1.5 var(--display)}
 #configView .secondary-button,#configView .primary-button{border-radius:999px;font:600 14px var(--display);letter-spacing:0;text-transform:none}
+#cardioStats .no-data{margin:0;padding:20px;border-radius:22px;background:var(--panel);font:15px/1.5 var(--display);text-align:left}
