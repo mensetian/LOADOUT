@@ -939,5 +939,19 @@ function initLangButton() {
   btn.onclick = () => { setLang(getLang() === 'en' ? 'es' : 'en'); render(); };
 }
 
+// Lo que escribe el usuario (rutinas, movimientos, actividad y notas de cardio) se
+// muestra con la primera letra en mayúscula; el resto queda como lo escribió.
+function capFirst(v) {
+  const s = String(v ?? ''), i = s.search(/\S/);
+  return i < 0 ? s : s.slice(0, i) + s[i].toLocaleUpperCase('es') + s.slice(i + 1);
+}
+// Una sesión, plantilla o borrador: su nombre y el de cada movimiento.
+function capSession(x) {
+  if (!x || typeof x !== 'object') return x;
+  if (typeof x.name === 'string') x.name = capFirst(x.name);
+  (Array.isArray(x.exercises) ? x.exercises : []).forEach(e => { if (typeof e?.name === 'string') e.name = capFirst(e.name); });
+  return x;
+}
+
 applyI18n();
 initLangButton();

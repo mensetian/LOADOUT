@@ -21,6 +21,8 @@
 const CARDIO_KEY = 'loadout-cardio-v1';
 let cardio = [];
 try { const raw = JSON.parse(localStorage.getItem(CARDIO_KEY) || '[]'); if (Array.isArray(raw)) cardio = raw; } catch {}
+// atajo: lo viejo se pone en mayúscula al abrir la app; lo que llega por Drive a media sesión, al volver a abrirla.
+cardio.forEach(c => { if (typeof c?.activity === 'string') c.activity = capFirst(c.activity); if (typeof c?.note === 'string') c.note = capFirst(c.note); });
 const saveCardio = () => localStorage.setItem(CARDIO_KEY, JSON.stringify(cardio));
 
 // Sugerencias de actividad: lo que ya registraste primero, y si aún no hay nada,

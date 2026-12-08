@@ -778,6 +778,17 @@ function run(frameWindow) {
       if (hadPick === undefined) delete active._datePicked; else active._datePicked = hadPick;
     }
 
+    group('MAYÚSCULA INICIAL');
+    test('pone en mayúscula solo la primera letra y deja el resto como se escribió', () => {
+      equal(w.capFirst('pecho, espalda y tríceps'), 'Pecho, espalda y tríceps');
+      equal(w.capFirst('press banca RDL'), 'Press banca RDL');
+      equal(w.capFirst('  ñandú'), '  Ñandú');
+      equal(w.capFirst('Ya estaba'), 'Ya estaba');
+      equal(w.capFirst('3x10 sentadilla'), '3x10 sentadilla');
+      equal(w.capFirst(''), '');
+      equal(w.capFirst(undefined), '');
+    });
+
     group('ANTES DE EMPEZAR');
     test('separa plantillas de recientes y corta recientes en 5', () => {
       const e = [{name:'A',planned:true},{name:'B',planned:false},{name:'C',planned:false},{name:'D',planned:false},{name:'E',planned:false},{name:'F',planned:false},{name:'G',planned:false}];

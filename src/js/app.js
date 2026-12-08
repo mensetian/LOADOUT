@@ -48,6 +48,8 @@ function showConfirm(message, opts = {}) { return openDialog(message, { okText: 
 const KEY = 'gymlog-sessions-v1';
 const DRAFT_KEY = 'loadout-draft-v1';
 let sessions = JSON.parse(localStorage.getItem(KEY) || '[]');
+// atajo: lo viejo se pone en mayúscula al abrir la app; lo que llega por Drive a media sesión, al volver a abrirla.
+sessions.forEach(capSession);
 let activeSession = null;
 let restoring = false; // evita reescribir el borrador mientras se pinta la sesión
 
@@ -128,6 +130,7 @@ const showW = kg => `${toDisplay(kg)} ${unitLabel()}`;
 const TEMPLATES_KEY = 'loadout-templates-v1';
 let templates = [];
 try { const raw = JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]'); if (Array.isArray(raw)) templates = raw; } catch {}
+templates.forEach(capSession);
 const saveTemplates = () => localStorage.setItem(TEMPLATES_KEY, JSON.stringify(templates));
 function makeTemplate(name, exercises) {
   return { id: crypto.randomUUID(), name, exercises, updatedAt: new Date().toISOString() };
@@ -168,7 +171,7 @@ function saveDraft() {
   window.driveDraftChanged?.(); // sube el entrenamiento en curso, sin esperar al final
 }
 function clearDraft() { localStorage.removeItem(DRAFT_KEY); }
-const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch { return null; } };
+const readDraft = () => { try { return capSession(JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null')); } catch { return null; } };
 // ¿Hay un entrenamiento abierto ahora mismo en pantalla? Lo consulta la fusión
 // antes de reiniciar la captura, para no borrar series a medio anotar.
 // Haber elegido otro día también es trabajo en curso, aunque todavía no haya
@@ -198,7 +201,7 @@ function syncDraft(remote) {
   if (!draftHasContent(remote) || draftHasContent(local)) return false;
   if (local?._savedAt && remote._savedAt && remote._savedAt <= local._savedAt) return false;
   localStorage.setItem(DRAFT_KEY, JSON.stringify(remote));
-  activeSession = remote;
+  activeSession = capSession(remote);
   renderActiveSession();
   return true;
 }
@@ -2060,6 +2063,17 @@ $('#routineToggle').onclick=()=>{ if($('#routinePanel').hidden){ openRoutinePane
 // Dentro de la hoja la lista queda abierta; el toque en «Rutina ▾» la abre.
 document.addEventListener('click',e=>{ if(!e.target.closest('.routine-field, #routineSheet, #routineOpen')) closeRoutinePanel(); });
 $('#routineOpen').onclick=openRoutineSheet;
+// Lo que escribes empieza en mayúscula. Va en captura, antes que los demás oyentes,
+// para que todos lean ya el valor corregido. Mientras el teclado arma una palabra
+// (isComposing, Android) no se toca el valor: se corrige al terminarla.
+const CAP_FIELDS='#sessionName,#editName,#reName,#saveRoutineName,#cardioActivity,#cardioNote,.exercise-name,.re-move-name';
+function capField(el) {
+  if (!el?.matches?.(CAP_FIELDS)) return;
+  const v=capFirst(el.value); if (v===el.value) return;
+  const a=el.selectionStart, b=el.selectionEnd; el.value=v; el.setSelectionRange?.(a,b);
+}
+document.addEventListener('input',e=>{ if(!e.isComposing) capField(e.target); },true);
+document.addEventListener('compositionend',e=>capField(e.target),true);
 $('#backStrength').onclick=()=>setCaptureMode('strength');
 $('#moreCardio').onclick=()=>{ $('#moreMenu').hidePopover?.(); setCaptureMode('cardio'); };
 // Toque en el fondo (fuera de la caja de la hoja) la cierra; Esc la cierra el navegador.
@@ -2093,7 +2107,7 @@ $('#exportData').onclick=()=>{const payload={app:'LOADOUT',version:1,exportedAt:
 $('#importData').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{const payload=JSON.parse(await file.text());if(!Array.isArray(payload.sessions))throw new Error();if(!(await showConfirm(t('import.confirm',{n:payload.sessions.length}),{danger:true,okText:t('import.ok')})))return;window.snapshot?.(t('import.reason'));deletedIds=mergeDeleted(deletedIds,payload.deleted);saveDeleted();sessions=payload.sessions;if(Array.isArray(payload.templates)){templates=payload.templates;saveTemplates();}if(Array.isArray(payload.cardio)){cardio=payload.cardio;saveCardio();}save();clearDraft();activeSession=makeSession();renderActiveSession();updateDashboard();await showAlert(t('import.done'));}catch{await showAlert(t('import.invalid'));}finally{event.target.value='';}};
 // Recupera el borrador de la sesión en curso si se recargó/cerró sin finalizar.
 (function restoreDraft(){
-  const draft=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');
+  const draft=readDraft();
   // Un día elegido a mano sobrevive a que el sistema cierre la app, pero solo
   // unas horas: al día siguiente, una fecha vieja sin nada anotado es un despiste.
   const fechaReciente = draft?._datePicked && draft._savedAt && Date.now() - new Date(draft._savedAt) < 12*3600e3;
@@ -2122,7 +2136,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 window.LOADOUT_TEST = {
   homeLists, weeksFrom, weeksHistory, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
-  getSessions: () => sessions, setSessions: v => { sessions = v; },
+  capFirst, getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
   getDeleted: () => deletedIds, setDeleted: v => { deletedIds = v; },
 };
