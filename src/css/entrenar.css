@@ -24,6 +24,7 @@
 .lt-pr{flex-shrink:0;color:var(--gold);font:600 14px var(--display);white-space:nowrap}
 .lt-up{display:inline;margin:0;padding:0;background:none;color:var(--hot2);font:600 14px/1.3 var(--display)}
 .lt-up b{color:var(--hot2)}
+.lt-up[data-tone]{background:none}
 .lt-hint{flex-basis:100%;margin:0;font:13px/1.5 var(--display)}
 
 /* --- Filas: círculo, sugerencia, kg, reps, × --- */
@@ -92,7 +93,7 @@ body.dark .set-row .set-weight,body.dark .set-row .set-reps,body.dark .set-numbe
 .head-bar{--p:0;width:96px;height:4px;border-radius:2px;background:linear-gradient(var(--hot),var(--hot)) 0/calc(var(--p)*100%) 100% no-repeat var(--line)}
 .more-button{position:relative;width:var(--tap);height:var(--tap);border:0;border-radius:50%;background:var(--panel);color:var(--ink);font:700 20px var(--display);cursor:pointer;anchor-name:--more}
 .more-button.has-alert::after{content:'';position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--red)}
-.more-menu{inset:auto;position-anchor:--more;top:anchor(bottom);right:anchor(right);margin:6px 0 0;min-width:210px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.more-menu{inset:auto;position-anchor:--more;top:anchor(bottom);right:anchor(right);margin:6px 0 0;min-width:210px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 12px 32px rgb(var(--shc) / calc(.5 * var(--shk)))}
 .more-menu:not(:popover-open){display:none}
 .more-menu{display:flex;flex-direction:column}
 .more-menu button{min-height:var(--tap);padding:0 14px;border:0;border-radius:10px;background:none;color:inherit;font:500 15px var(--display);text-align:left;cursor:pointer}
@@ -332,7 +333,7 @@ body:not(.has-moves) #addExercise{display:none}
 .seg button{flex:1;min-height:var(--tap);padding:0 16px;border:0;border-radius:999px;background:none;color:var(--muted);font:500 15px var(--display);letter-spacing:0;text-transform:none}
 .seg button:hover{border:0;color:var(--muted)}
 @media(hover:hover){.seg button:hover{color:var(--ink)}}
-.seg button.is-active{border:0;background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.seg button.is-active{border:0;background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgb(var(--shc) / calc(.25 * var(--shk)))}
 .sheet .seg{background:var(--panel2)}
 .backup-card{border:0;border-left:0;border-radius:22px}
 .backup-card strong{font:600 15px var(--display);text-transform:none}
