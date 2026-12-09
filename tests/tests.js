@@ -787,6 +787,13 @@ function run(frameWindow) {
       equal(w.capFirst('3x10 sentadilla'), '3x10 sentadilla');
       equal(w.capFirst(''), '');
       equal(w.capFirst(undefined), '');
+      equal(w.capText('PECHO - TRICEPS'), 'Pecho - Triceps');
+      equal(w.capText('PRESS DE BANCA'), 'Press de Banca');
+      equal(w.capText('ÑANDÚ Y ÁGUILA'), 'Ñandú y Águila');
+      equal(w.capText('RDL'), 'RDL');
+      equal(w.capText('HOY PATINÉ MUCHO', false), 'Hoy patiné mucho');
+      equal(w.capText('Espalda - Biceps'), 'Espalda - Biceps');
+      equal(w.capFirst('PECH'), 'PECH', 'mientras escribes no convierte lo que va en mayúsculas');
     });
 
     group('ANTES DE EMPEZAR');

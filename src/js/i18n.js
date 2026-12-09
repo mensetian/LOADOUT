@@ -945,11 +945,28 @@ function capFirst(v) {
   const s = String(v ?? ''), i = s.search(/\S/);
   return i < 0 ? s : s.slice(0, i) + s[i].toLocaleUpperCase('es') + s.slice(i + 1);
 }
+// Además, lo escrito TODO EN MAYÚSCULAS (4+ letras, para no tocar siglas como «RDL»)
+// pasa a mayúscula inicial por palabra, con las de unión en minúscula: «Pecho - Triceps».
+// No se usa mientras escribes (con bloq. mayús. cambiaría a mitad de palabra).
+const CAP_SMALL = new Set(['y', 'e', 'o', 'u', 'a', 'al', 'de', 'del', 'la', 'el', 'los', 'las', 'en', 'con', 'sin', 'por', 'para', 'and', 'or', 'of', 'the', 'with']);
+// Una nota es una frase: con perWord=false queda «Hoy patiné mucho», no «Hoy Patiné Mucho».
+function capText(v, perWord = true) {
+  let s = String(v ?? '');
+  const letters = s.match(/\p{L}/gu) || [];
+  if (letters.length >= 4 && s === s.toLocaleUpperCase('es') && s !== s.toLocaleLowerCase('es')) {
+    let first = true;
+    s = s.toLocaleLowerCase('es').replace(/\p{L}+/gu, w => {
+      const keep = !first && (!perWord || CAP_SMALL.has(w)); first = false;
+      return keep ? w : w[0].toLocaleUpperCase('es') + w.slice(1);
+    });
+  }
+  return capFirst(s);
+}
 // Una sesión, plantilla o borrador: su nombre y el de cada movimiento.
 function capSession(x) {
   if (!x || typeof x !== 'object') return x;
-  if (typeof x.name === 'string') x.name = capFirst(x.name);
-  (Array.isArray(x.exercises) ? x.exercises : []).forEach(e => { if (typeof e?.name === 'string') e.name = capFirst(e.name); });
+  if (typeof x.name === 'string') x.name = capText(x.name);
+  (Array.isArray(x.exercises) ? x.exercises : []).forEach(e => { if (typeof e?.name === 'string') e.name = capText(e.name); });
   return x;
 }
 

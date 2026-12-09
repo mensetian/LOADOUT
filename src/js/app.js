@@ -2067,13 +2067,18 @@ $('#routineOpen').onclick=openRoutineSheet;
 // para que todos lean ya el valor corregido. Mientras el teclado arma una palabra
 // (isComposing, Android) no se toca el valor: se corrige al terminarla.
 const CAP_FIELDS='#sessionName,#editName,#reName,#saveRoutineName,#cardioActivity,#cardioNote,.exercise-name,.re-move-name';
-function capField(el) {
+function capField(el, fix=capFirst) {
   if (!el?.matches?.(CAP_FIELDS)) return;
-  const v=capFirst(el.value); if (v===el.value) return;
+  const v=fix(el.value); if (v===el.value) return;
   const a=el.selectionStart, b=el.selectionEnd; el.value=v; el.setSelectionRange?.(a,b);
 }
 document.addEventListener('input',e=>{ if(!e.isComposing) capField(e.target); },true);
 document.addEventListener('compositionend',e=>capField(e.target),true);
+// Al salir del campo, también lo escrito todo en mayúsculas («PECHO» → «Pecho»).
+document.addEventListener('change',e=>{
+  capField(e.target, e.target.id==='cardioNote' ? v=>capText(v,false) : capText);
+  if (e.target.id==='sessionName') paintRoutineHead();
+},true);
 $('#backStrength').onclick=()=>setCaptureMode('strength');
 $('#moreCardio').onclick=()=>{ $('#moreMenu').hidePopover?.(); setCaptureMode('cardio'); };
 // Toque en el fondo (fuera de la caja de la hoja) la cierra; Esc la cierra el navegador.
@@ -2136,7 +2141,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 window.LOADOUT_TEST = {
   homeLists, weeksFrom, weeksHistory, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
-  capFirst, getSessions: () => sessions, setSessions: v => { sessions = v; },
+  capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
   getDeleted: () => deletedIds, setDeleted: v => { deletedIds = v; },
 };
