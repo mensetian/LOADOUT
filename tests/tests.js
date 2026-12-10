@@ -498,6 +498,14 @@ function run(frameWindow) {
         if (realU === null) localStorage.removeItem('loadout-unit'); else localStorage.setItem('loadout-unit', realU);
       }
     });
+    test('desmarcar vacía la serie y guarda lo que tenía', () => {
+      const [card, rows] = faceCard('Press banca', 2);
+      fill(rows[0], '60', '10'); fill(rows[1], '60', '8');
+      const was = w.clearSet(rows[0]);
+      equal(was.weight, '60', 'peso para deshacer'); equal(was.reps, '10', 'reps para deshacer');
+      equal(rows[0].querySelector('.set-weight').value + rows[0].querySelector('.set-reps').value, '', 'queda vacía');
+      equal(rows[1].querySelector('.set-reps').value, '8', 'la otra no se toca');
+    });
     test('números sin cero', () => {
       const [card] = faceCard('Press banca', 3);
       w.refreshSetNumbers(card);

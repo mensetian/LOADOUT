@@ -923,9 +923,19 @@ function addSet(card, values = {}) {
     applySuggestion(card, node); syncFilled(); repaintBelow(); saveDraft();
     if (!was && node.classList.contains('is-filled')) onSetDone(node);
   };
+  // Tocar el ✓ desmarca la serie, con Deshacer: marcar era un toque y desmarcar
+  // obligaba a borrar las reps a mano. Solo el nº: ANT. sobre una serie hecha
+  // sigue sin hacer nada, para que un roce no borre lo anotado.
+  const unmark = () => {
+    const was = clearSet(node); syncFilled(); repaintBelow(); saveDraft();
+    showToast(t('set.unmarked'), { action: t('toast.undo'), ms: 5000, onAction: () => {
+      if (!node.isConnected) return;
+      wIn.value = was.weight; rIn.value = was.reps; syncFilled(); repaintBelow(); saveDraft();
+    }});
+  };
   const numBtn = $('.set-number',node), prevBtn = $('.set-prev',node);
   numBtn.title = t('set.confirmTitle');
-  numBtn.onclick = accept;
+  numBtn.onclick = () => node.classList.contains('is-filled') ? unmark() : accept();
   prevBtn.onclick = accept;
   $('.set-rows',card).append(node); refreshSetNumbers(card); syncFilled();
   // Borrar sigue siendo instantáneo, pero una serie con datos se puede recuperar
@@ -942,6 +952,13 @@ function addSet(card, values = {}) {
     }});
   };
   bindSwipe(node);
+}
+// Vacía una serie y devuelve lo que tenía, para poder deshacerlo.
+function clearSet(row) {
+  const wIn = $('.set-weight', row), rIn = $('.set-reps', row);
+  const was = { weight: wIn.value, reps: rIn.value };
+  wIn.value = ''; rIn.value = '';
+  return was;
 }
 // Deslizar una serie a la izquierda la borra por el mismo camino que la ×.
 // El dedo arrastra la fila con freno: avanza al 65 % hasta el 40 % del ancho y al 30 % después,
@@ -2139,7 +2156,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  homeLists, weeksFrom, weeksHistory, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  homeLists, weeksFrom, weeksHistory, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
