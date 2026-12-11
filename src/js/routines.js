@@ -157,7 +157,7 @@ function addPlanCard(ex = { name: '', sets: [] }) {
     e.stopPropagation();
     if (card.classList.contains('is-collapsed')) planOpenOnly(card); else planOpenOnly(null);
   };
-  const justDropped = enableReorder(card, reList());
+  const justDropped = enableReorder(card, reList(), null, c => planCollapse(c, true));
   card.addEventListener('click', e => {
     if (!card.classList.contains('is-collapsed') || justDropped()) return;
     if (e.target.closest('.collapse-exercise, .remove-exercise')) return;

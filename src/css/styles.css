@@ -179,7 +179,24 @@ body.modal-open{overflow:hidden}
 /* === Movimiento colapsable / terminado === */
 
 
-.exercise-card.is-dragging{border-color:var(--hot);box-shadow:0 14px 34px -10px rgb(var(--shc) / calc(.75 * var(--shk)));transform:scale(1.02);position:relative;z-index:2}body.is-reordering{touch-action:none;cursor:grabbing}body.is-reordering .exercise-card{touch-action:none}.exercise-card.is-collapsed{user-select:none;-webkit-user-select:none}.reorder-hint{margin:0 0 10px;color:var(--muted);font:9px var(--mono);letter-spacing:.05em}
+body.is-reordering{touch-action:none;cursor:grabbing}body.is-reordering .exercise-card{touch-action:none}
+/* Reordenar: cargar, despegar, llevar y soltar (ver enableReorder). */
+@property --charge{syntax:'<number>';inherits:false;initial-value:0}
+.exercise-card.is-charging,.exercise-card.is-dragging{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.exercise-card.is-charging{scale:.97;transition:scale .3s cubic-bezier(.3,.7,.4,1),box-shadow .15s ease}
+.drag-charge{position:absolute;inset:0;z-index:1;padding:2px;border-radius:inherit;pointer-events:none;background:conic-gradient(from -90deg,var(--hot) calc(var(--charge)*1turn),transparent 0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:charge .3s linear forwards}
+@keyframes charge{to{--charge:1}}
+/* Reinsertar la tarjeta en la lista reinicia su animación de entrada (up): parpadeaba en cada puesto. */
+.exercise-card.is-dragging,.exercise-card.was-dragged{animation:none}
+.exercise-card.is-dragging{z-index:5;scale:1.04;box-shadow:0 0 0 2px var(--hot),0 26px 46px -14px rgb(var(--shc) / calc(.85 * var(--shk))),0 0 34px -6px color-mix(in srgb,var(--hot) 45%,transparent)}
+.exercise-card.is-dragging .drag-charge{--charge:1;animation:none}
+/* Con filter y no opacity: la animación de entrada (up, fill both) deja la opacidad clavada en 1. */
+body.is-reordering .exercise-card:not(.is-dragging){filter:opacity(.5) saturate(.5);transition:filter .2s ease}
+.drag-pos{position:absolute;top:-13px;right:18px;z-index:2;padding:3px 11px;border-radius:99px;background:var(--hot);color:var(--on-hot);font:800 15px/1.2 var(--display);letter-spacing:.02em;box-shadow:0 6px 16px -6px rgb(var(--shc) / calc(.8 * var(--shk)));pointer-events:none}
+.drop-burst{position:fixed;z-index:60;pointer-events:none}
+.drop-ring{position:absolute;inset:0;border:2px solid var(--hot);border-radius:22px}
+.drop-burst i{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%}
+@media (prefers-reduced-motion:reduce){.exercise-card.is-charging{scale:1}.drag-charge{animation:none;--charge:1}}.exercise-card.is-collapsed{user-select:none;-webkit-user-select:none}.reorder-hint{margin:0 0 10px;color:var(--muted);font:9px var(--mono);letter-spacing:.05em}
 .collapse-exercise{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--radius-sm);background:transparent;border:0;color:var(--muted);cursor:pointer}
 .collapse-exercise svg{width:12px;height:7px}
 .collapse-exercise:hover{background:var(--panel2);color:var(--hot)}

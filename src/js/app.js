@@ -1079,21 +1079,80 @@ function paintReorderHint(list = $('#exerciseList')) {
   if ($$('.exercise-card.is-collapsed', list).length < 2) return;
   list.insertAdjacentHTML('beforebegin', `<p class="reorder-hint" id="${id}">${t('exercise.reorderHint')}</p>`);
 }
-// Reordenar sin asa: se mantiene presionada la tarjeta plegada y se arrastra,
-// el gesto de toda la vida para mover cosas en una lista. Un asa permanente
-// ocupaba pantalla siempre para algo que se usa de vez en cuando. Lo comparten
-// CAPTURAR y el editor de RUTINAS. Devuelve `justDropped()`: el clic que sigue
-// a soltar no debe abrir la tarjeta.
-function enableReorder(card, list, onDrop) {
-  let holdTimer = null, dragging = false, startY = 0, dragEndedAt = 0;
-  const cancelHold = () => { clearTimeout(holdTimer); holdTimer = null; };
+// Reordenar sin asa: se mantiene presionada la tarjeta y se arrastra, el gesto
+// de toda la vida para mover cosas en una lista. Un asa permanente ocupaba
+// pantalla siempre para algo que se usa de vez en cuando. Lo comparten CAPTURAR
+// y el editor de RUTINAS. Devuelve `justDropped()`: el clic que sigue a soltar
+// no debe abrir la tarjeta.
+// El gesto se siente en cada paso, porque antes no contestaba nada hasta el
+// final: al apoyar el dedo la tarjeta se hunde y un borde naranja se carga; al
+// llenarse despega con un rebote y vibra; va pegada al dedo, inclinándose según
+// la velocidad, mientras las otras se corren deslizando y cada puesto que pasa
+// hace "clic"; al soltar cae aplastándose, con chispas. `fold` pliega una
+// tarjeta abierta al despegar: sin él, las abiertas no se mueven.
+const buzz = p => { if (localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate?.(p); };
+const REORDER_HOLD = 380, REORDER_SHOW = 80; // ms hasta despegar; antes de SHOW no se ve nada (un toque o un scroll no parpadean)
+function enableReorder(card, list, onDrop, fold) {
+  let holdTimer = null, showTimer = null, dragging = false, startY = 0, startPage = 0, dragEndedAt = 0;
+  let K = 0, grab = 0, dy = 0, lastY = 0, push = 0, tilt = 0, raf = 0, pos = 0;
+  const calm = () => reducedMotion(); // reducedMotion se declara más abajo: se lee al usarla
+  // Todo se mide con offsetTop (el lugar real, sin las animaciones encima) más
+  // K, que lo pasa a coordenadas de página; así el scroll no lo descuadra.
+  const pageTop = el => el.offsetTop + K;
+  const others = () => $$('.exercise-card', list).filter(c => c !== card);
+  const fxEl = cls => { let n = card.querySelector(`:scope > .${cls}`);
+    if (!n) { n = document.createElement('span'); n.className = cls; n.setAttribute('aria-hidden', 'true'); card.append(n); }
+    return n; };
+  const dropFx = cls => card.querySelector(`:scope > .${cls}`)?.remove();
+  const paintPos = () => {
+    const n = $$('.exercise-card', list).indexOf(card) + 1; if (n === pos) return;
+    pos = n; const b = fxEl('drag-pos'); b.textContent = `#${n}`;
+    if (!calm()) b.animate([{ scale: 1.5 }, { scale: 1 }], { duration: 220, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+  };
+  // Dónde quiere el dedo la tarjeta. Se recalcula también entre movimientos:
+  // al despegar las abiertas se pliegan, la página se acorta y el scroll salta.
+  const wantTop = () => lastY + scrollY - grab;
+  const paint = () => {
+    dy = wantTop() - pageTop(card);
+    card.style.translate = calm() ? '' : `0 ${dy}px`;
+    card.style.rotate = calm() ? '' : `${(-1 + tilt).toFixed(2)}deg`;
+  };
+  // La inclinación sigue al empujón del dedo y vuelve sola a su sitio.
+  const tick = () => {
+    if (!dragging) return;
+    if (!calm()) { push *= .85; tilt += (push - tilt) * .2; }
+    paint();
+    raf = requestAnimationFrame(tick);
+  };
+  const cancelHold = () => {
+    clearTimeout(holdTimer); clearTimeout(showTimer); holdTimer = showTimer = null;
+    if (!dragging) { card.classList.remove('is-charging'); dropFx('drag-charge'); }
+  };
   const onMove = e => {
     if (!dragging) { if (holdTimer && Math.abs(e.clientY - startY) > 8) cancelHold(); return; }
     e.preventDefault();
-    const next = $$('.exercise-card', list).filter(c => c !== card)
-      .find(c => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
-    if (next) { if (next !== card.nextElementSibling) list.insertBefore(card, next); }
-    else if (card !== list.lastElementChild) list.append(card);
+    push = Math.max(-5, Math.min(5, push + (e.clientY - lastY) * .35)); lastY = e.clientY;
+    const top = wantTop();
+    // Va al hueco más cercano al dedo: cambia de puesto a mitad de camino, en
+    // las dos direcciones, y sin titubear en el borde. (Comparar con el centro
+    // de la vecina pedía arrastrarla un puesto entero.)
+    const all = $$('.exercise-card', list), rest = all.filter(c => c !== card);
+    const gap = all.length > 1 ? all[1].offsetTop - all[0].offsetTop - all[0].offsetHeight : 0;
+    let slot = pageTop(all[0]), best = 0, bestD = Infinity;
+    for (let i = 0; i <= rest.length; i++) {
+      const d = Math.abs(top - slot); if (d < bestD) { bestD = d; best = i; }
+      if (i < rest.length) slot += rest[i].offsetHeight + gap;
+    }
+    const next = rest[best] || null;
+    if (next !== card.nextElementSibling && !(next === null && card === list.lastElementChild)) {
+      // FLIP: las demás arrancan donde estaban y se deslizan a su lugar nuevo.
+      const before = new Map(others().map(c => [c, c.offsetTop]));
+      if (next) list.insertBefore(card, next); else list.append(card);
+      if (!calm()) before.forEach((was, c) => { const d = was - c.offsetTop;
+        if (d) c.animate([{ translate: `0 ${d}px` }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1)' }); });
+      buzz(6); paintPos();
+    }
+    paint();
   };
   const blockTouch = e => { if (dragging) e.preventDefault(); };
   // Los listeners van en window: al reinsertar la tarjeta en el DOM el navegador
@@ -1106,31 +1165,88 @@ function enableReorder(card, list, onDrop) {
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
   };
+  const lift = () => {
+    holdTimer = null;
+    const op = card.offsetParent;
+    K = op ? op.getBoundingClientRect().top + scrollY + op.clientTop : 0;
+    // El dedo agarra la tarjeta donde la apoyó; si al plegarse quedaría fuera, por el medio.
+    grab = Math.max(12, Math.min(startPage - pageTop(card), 56));
+    // Con todas plegadas la lista entra en pantalla y cada puesto queda a un
+    // paso: pasar por encima de una abierta pedía arrastrar media pantalla.
+    if (fold) $$('.exercise-card', list).filter(c => !c.classList.contains('is-collapsed')).forEach(fold);
+    dragging = true; pos = 0; push = tilt = 0; lastY = startY;
+    card.classList.remove('is-charging'); card.classList.add('is-dragging', 'was-dragged');
+    document.body.classList.add('is-reordering'); // congela el scroll mientras dura
+    paintPos(); paint(); buzz(15);
+    if (!calm()) card.animate([{ scale: .97 }, { scale: 1.09, offset: .55 }, { scale: 1.04 }], { duration: 340, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+    raf = requestAnimationFrame(tick);
+  };
+  const burst = () => {
+    const r = card.getBoundingClientRect(), box = document.createElement('div');
+    box.className = 'drop-burst'; box.setAttribute('aria-hidden', 'true');
+    Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    const ring = document.createElement('span'); ring.className = 'drop-ring'; box.append(ring);
+    ring.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: '1.05 1.25' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
+    const colors = ['var(--hot)', 'var(--hot2)', 'var(--gold)'];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + Math.random() * .4, s = document.createElement('i');
+      const x = r.width / 2 + Math.cos(a) * r.width / 2, y = r.height / 2 + Math.sin(a) * r.height / 2;
+      const far = 14 + Math.random() * 20;
+      Object.assign(s.style, { left: `${x}px`, top: `${y}px`, background: colors[i % 3] });
+      box.append(s);
+      s.animate([{ translate: '0 0', scale: 1, opacity: 1 }, { translate: `${Math.cos(a) * far}px ${Math.sin(a) * far}px`, scale: .2, opacity: 0 }],
+        { duration: 420 + Math.random() * 160, easing: 'cubic-bezier(.15,.8,.3,1)', fill: 'forwards' });
+    }
+    document.body.append(box); setTimeout(() => box.remove(), 650);
+  };
   function onUp() {
     cancelHold(); detach();
     if (!dragging) return;
-    dragging = false;
+    dragging = false; cancelAnimationFrame(raf);
+    const fromY = dy, fromR = -1 + tilt;
     card.classList.remove('is-dragging');
+    card.style.translate = card.style.rotate = '';
+    dropFx('drag-charge'); dropFx('drag-pos');
     document.body.classList.remove('is-reordering');
     dragEndedAt = Date.now();
+    // Apoyar el dedo sobre el nombre no debe terminar con el teclado abierto.
+    setTimeout(() => { if (card.contains(document.activeElement)) document.activeElement.blur(); }, 0);
+    buzz([8, 40, 14]);
+    if (!calm()) {
+      card.animate([
+        { translate: `0 ${fromY}px`, rotate: `${fromR}deg`, scale: 1.04 },
+        { translate: '0 0', rotate: '0deg', scale: '1.05 .9', offset: .5 },
+        { scale: '.98 1.04', offset: .78 },
+        { translate: '0 0', rotate: '0deg', scale: 1 }], { duration: 380, easing: 'cubic-bezier(.25,1,.5,1)' });
+      setTimeout(burst, 150);
+    }
     onDrop?.();
     hintReorderDone();
   }
+  // Dónde se puede agarrar: la plegada, en cualquier parte; la abierta (si se
+  // puede plegar), fuera de las series, botones y campos, salvo el nombre
+  // mientras no lo estés escribiendo.
+  const grabbable = e => {
+    if (e.button > 0) return false;
+    if (card.classList.contains('is-collapsed')) return !e.target.closest('button, input');
+    if (!fold || e.target.closest('button, .set-row, .ac-panel, .card-tip, select, textarea')) return false;
+    const field = e.target.closest('input');
+    return !field || (field.classList.contains('exercise-name') && document.activeElement !== field);
+  };
+  // El menú del toque largo (copiar, seleccionar) taparía el despegue.
+  card.addEventListener('contextmenu', e => { if (holdTimer || dragging) e.preventDefault(); });
+  card.addEventListener('click', e => { if (Date.now() - dragEndedAt < 300) { e.preventDefault(); e.stopPropagation(); } }, true);
   card.addEventListener('pointerdown', e => {
-    if (!card.classList.contains('is-collapsed')) return;
-    if (e.target.closest('button, input')) return;
-    startY = e.clientY;
+    if (!grabbable(e)) return;
+    startY = e.clientY; startPage = e.clientY + scrollY;
     detach();
     window.addEventListener('touchmove', blockTouch, { passive: false });
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
-    holdTimer = setTimeout(() => {
-      dragging = true;
-      card.classList.add('is-dragging');
-      document.body.classList.add('is-reordering'); // congela el scroll mientras dura
-      if (localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate?.(15);
-    }, 320);
+    clearTimeout(showTimer);
+    showTimer = setTimeout(() => { card.classList.add('is-charging'); fxEl('drag-charge'); }, REORDER_SHOW);
+    holdTimer = setTimeout(lift, REORDER_HOLD);
   });
   return () => Date.now() - dragEndedAt < 300;
 }
@@ -1309,7 +1425,7 @@ function addExercise(data = {}) {
     openOnly(next); saveDraft();
     setTimeout(() => next.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }), reducedMotion() ? 0 : 240);
   };
-  const justDropped = enableReorder(card, listEl(), saveDraft);
+  const justDropped = enableReorder(card, listEl(), saveDraft, c => setCollapsed(c, true));
   // Tocar la tarjeta plegada en cualquier parte la abre y pliega las demás: en
   // el gimnasio se apunta con el pulgar, apuntarle a la flecha es pedir mucho.
   card.addEventListener('click', e => {
