@@ -729,3 +729,16 @@ body.is-reordering .exercise-card:not(.is-dragging){filter:opacity(.5) saturate(
 .rc-row>small{color:var(--muted);font-size:12px}.rc-row>small:last-child{text-align:right}
 @media(prefers-reduced-motion:reduce){.rc-card::after,.rc-last::after{animation:none}}
 .day-sheet h3:focus{outline:none}
+/* Progreso: «Dejaste de hacerlos» plegado */
+.pg-off>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:44px;margin-bottom:0}
+.pg-off>summary::-webkit-details-marker{display:none}
+.pg-off>summary::after{content:'›';font-size:18px;line-height:1;transition:transform .2s}
+.pg-off[open]>summary::after{transform:rotate(90deg)}
+/* Calendario: años anteriores plegados */
+.cal-year{margin-top:22px;border-top:1px solid var(--line)}
+.cal-year>summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 0;cursor:pointer;list-style:none}
+.cal-year>summary::-webkit-details-marker{display:none}
+.cal-year>summary>b{font-size:20px}
+.cal-year>summary>span{flex:1;text-align:right;color:var(--muted);font-size:13px}.cal-year>summary>span b{font-size:13px}
+.cal-year>summary::after{content:'›';font-size:20px;line-height:1;color:var(--muted);transition:transform .2s}
+.cal-year[open]>summary::after{transform:rotate(90deg)}

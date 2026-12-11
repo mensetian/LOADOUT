@@ -1846,6 +1846,7 @@ function calMonth(y, m, kindOf, streakFrom, today) {
   return cells;
 }
 let calMode='cal';
+const calYearsOpen=new Set();
 function renderCalendar() {
   const root=$('#calendarBox'); if(!root) return;
   $$('#historyModes button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.mode===calMode)));
@@ -1865,16 +1866,30 @@ function renderCalendar() {
   const monthFmt=new Intl.DateTimeFormat(dateLocale(),{month:'long'}), dayFmt=new Intl.DateTimeFormat(dateLocale(),{day:'numeric',month:'long'});
   const kindLabel={s:t('cal.strength'),c:t('cal.cardio'),b:t('cal.strength')+' + '+t('cal.cardio')};
   const out=[], f=new Date(all[0]+'T12:00'), stop=new Date(f.getFullYear(),f.getMonth(),1), now=new Date();
-  for(let d=new Date(now.getFullYear(),now.getMonth(),1); d>=stop; d.setMonth(d.getMonth()-1)){
-    const y=d.getFullYear(), m=d.getMonth(), mk=`${y}-${String(m+1).padStart(2,'0')}`;
+  const older={}; // año -> [y, m] de los meses de hace más de un año
+  const monthBlock=(y,m)=>{ const mk=`${y}-${String(m+1).padStart(2,'0')}`;
     const cells=calMonth(y,m,kindOf,from,today).map(c=>{ if(!c) return '<span class="cd o"></span>';
       const cls=`cd${c.kind?' '+c.kind:''}${c.streak?' st':''}${c.first?' first':''}${c.today?' t':''}`;
       return c.kind?`<button type="button" class="${cls}" data-day="${c.key}" aria-label="${dayFmt.format(new Date(c.key+'T12:00'))}: ${kindLabel[c.kind]}"><i></i><span>${c.day}</span></button>`:`<span class="${cls}"><i></i><span>${c.day}</span></span>`; }).join('');
     const ms=sessions.filter(s=>s.date?.startsWith(mk)).length, mc=cardio.filter(c=>c.date?.startsWith(mk)).length, nd=all.filter(k=>k.startsWith(mk)).length;
-    out.push(`<section class="mblk"><div class="mh"><b>${escapeHtml(monthFmt.format(new Date(mk+'-01T12:00')))}${y!==now.getFullYear()?` <small>${y}</small>`:''}</b><span>${countLabel('cal.days',nd)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></div><div class="cal">${heads}${cells}</div></section>`);
+    return `<section class="mblk"><div class="mh"><b>${escapeHtml(monthFmt.format(new Date(mk+'-01T12:00')))}${y!==now.getFullYear()?` <small>${y}</small>`:''}</b><span>${countLabel('cal.days',nd)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></div><div class="cal">${heads}${cells}</div></section>`; };
+  let i=0;
+  for(let d=new Date(now.getFullYear(),now.getMonth(),1); d>=stop; d.setMonth(d.getMonth()-1), i++){
+    const y=d.getFullYear(), m=d.getMonth();
+    const mk=`${y}-${String(m+1).padStart(2,'0')}`;
+    if(i<12) out.push(monthBlock(y,m)); else if(all.some(k=>k.startsWith(mk))) (older[y]||=[]).push([y,m]); // en años viejos, sin meses vacíos
   }
-  root.innerHTML=hero+legend+out.join('');
-  $$('.cd[data-day]',root).forEach(b=>b.onclick=()=>openDay(b.dataset.day));
+  const years=Object.keys(older).sort((a,b)=>b-a).map(y=>{
+    const n=all.filter(k=>k.startsWith(y+'-')).length, ms=sessions.filter(s=>s.date?.startsWith(y+'-')).length, mc=cardio.filter(c=>c.date?.startsWith(y+'-')).length;
+    const open=calYearsOpen.has(y);
+    return `<details class="cal-year" data-y="${y}"${open?' open':''}><summary class="mh"><b>${y}</b><span>${countLabel('cal.days',n)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></summary><div class="cal-year-body">${open?older[y].map(([a,b])=>monthBlock(a,b)).join(''):''}</div></details>`;
+  });
+  root.innerHTML=hero+legend+out.join('')+years.join('');
+  const bind=el=>$$('.cd[data-day]',el).forEach(b=>b.onclick=()=>openDay(b.dataset.day));
+  bind(root);
+  $$('.cal-year',root).forEach(det=>det.ontoggle=()=>{ const y=det.dataset.y, body=$('.cal-year-body',det);
+    if(det.open){ calYearsOpen.add(y); if(!body.innerHTML){ body.innerHTML=older[y].map(([a,b])=>monthBlock(a,b)).join(''); bind(body); } }
+    else calYearsOpen.delete(y); });
 }
 // Hoja del día: lo que hiciste ese día; «Editar» abre la misma edición que el Log.
 function openDay(key) {
@@ -2120,7 +2135,18 @@ function sparkSvg(vals, w, h, col, stretch) {
   const l = pts.at(-1);
   return `<svg viewBox="0 0 ${w} ${h}"${stretch?' preserveAspectRatio="none"':''} aria-hidden="true"><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>${stretch?'':`<circle cx="${l[0]}" cy="${l[1]}" r="3" fill="${col}"/>`}</svg>`;
 }
-let progressKey = null;
+let progressKey = null, offOpen = false;
+// La ficha abierta es una entrada del historial: el «atrás» del teléfono vuelve
+// a la lista en vez de salir de la app.
+function openMove(k) {
+  progressKey = k;
+  if (history.state?.mv) history.replaceState({mv: k}, ''); else history.pushState({mv: k}, '');
+  renderProgress(); window.scrollTo({top: 0});
+}
+function closeMove() { if (history.state?.mv) history.back(); else { progressKey = null; renderProgress(); } }
+// Al recargar con una ficha abierta, la app arranca en la lista: se olvida esa entrada.
+if (history.state?.mv) history.replaceState(null, '');
+addEventListener('popstate', () => { if (!progressKey) return; progressKey = null; if (viewOn('progress')) { renderProgress(); window.scrollTo({top: 0}); } });
 function populateProgress() { renderGlobalStats(); renderProgress(); }
 function renderProgress() {
   const list = $('#progressList'), detail = $('#progressDetail'); if (!list) return;
@@ -2133,9 +2159,12 @@ function renderProgress() {
   const col = k => k === 'flat' ? 'var(--red)' : k === 'off' ? 'var(--muted)' : 'var(--hot)';
   list.innerHTML = ['up','pr','ok','flat','off'].map(k => {
     const l = many.filter(m => m.st.k === k); if (!l.length) return '';
-    return `<h3 class="pg-h">${t('prog.group.' + k)} · ${l.length}</h3>` + l.map(m => `<button type="button" class="pg-mv" data-mv="${escapeHtml(m.key)}"><b>${escapeHtml(m.name)}</b>${sparkSvg(m.hist.map(h => m.loaded ? h.top : h.v), 84, 34, col(k))}<small>${moveLabel(m)} · ${t('prog.times', {n: m.hist.length})}<br><span class="pg-chip ${k}">${escapeHtml(stText(m.st))}</span></small></button>`).join('');
+    const head = `${t('prog.group.' + k)} · ${l.length}`, rows = l.map(m => `<button type="button" class="pg-mv" data-mv="${escapeHtml(m.key)}"><b>${escapeHtml(m.name)}</b>${sparkSvg(m.hist.map(h => m.loaded ? h.top : h.v), 84, 34, col(k))}<small>${moveLabel(m)} · ${t('prog.times', {n: m.hist.length})}<br><span class="pg-chip ${k}">${escapeHtml(stText(m.st))}</span></small></button>`).join('');
+    // Los que dejaste van plegados: son historia, no lo que toca hoy.
+    return k === 'off' ? `<details class="pg-off"${offOpen ? ' open' : ''}><summary class="pg-h">${head}</summary>${rows}</details>` : `<h3 class="pg-h">${head}</h3>${rows}`;
   }).join('');
-  $$('.pg-mv', list).forEach(b => b.onclick = () => { progressKey = b.dataset.mv; renderProgress(); window.scrollTo({top: 0}); });
+  const off = $('.pg-off', list); if (off) off.ontoggle = () => { offOpen = off.open; };
+  $$('.pg-mv', list).forEach(b => b.onclick = () => openMove(b.dataset.mv));
 }
 function renderMoveDetail(m) {
   const root = $('#progressDetail'), f = m.first, l = m.last;
@@ -2150,7 +2179,7 @@ function renderMoveDetail(m) {
     <div class="pg-meta"><small>${t('prog.nextGoal')}</small><b>${escapeHtml(g.t)}</b><small>${escapeHtml(g.why)}</small></div>
     <h3 class="pg-h">${t('prog.lastTimes')}</h3>
     <table class="pg-tbl">${[...m.hist].reverse().slice(0, 6).map(h => `<tr><td>${dateShort(h.date)}${h === m.rec ? ' <span class="pg-star">★</span>' : ''}</td><td>${m.loaded ? `${nfW(h.top)} × ${h.reps.join('·')}` : t('prog.repsN', {n: h.reps.join('·')})}</td></tr>`).join('')}</table>`;
-  root.querySelector('.pg-back').onclick = () => { progressKey = null; renderProgress(); };
+  root.querySelector('.pg-back').onclick = closeMove;
   drawStairs(m);
 }
 // Escalera del peso de trabajo: sube un escalón con cada aumento («+X») y bajo
@@ -2442,6 +2471,7 @@ $$('.tab').forEach(tab=>tab.onclick=async()=>{
   $$('.view').forEach(v=>v.classList.toggle('active',v.id===`${tab.dataset.view}View`));
   window.scrollTo({top:0,behavior:'instant'});
   syncChrome();
+  if(history.state?.mv) history.back(); // salir de la ficha por la barra también saca su entrada del historial
   if(tab.dataset.view==='progress'){progressKey=null;populateProgress();}if(tab.dataset.view==='history')renderHistory();if(tab.dataset.view==='records')renderPRs();if(tab.dataset.view==='config')window.renderConfig?.();
 });
 $$('#historyModes button').forEach(b=>b.onclick=()=>{ calMode=b.dataset.mode; renderHistory(); }); $('#historySearch').oninput=renderHistory; $('#historyPeriod').onchange=renderHistory; $('#themeButton').onclick=()=>document.body.classList.toggle('dark');
