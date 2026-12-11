@@ -386,6 +386,8 @@ body.modal-open{overflow:hidden}
 .save-routine-title{font:700 18px var(--display);letter-spacing:.02em;text-transform:uppercase}
 .save-routine input{width:100%;height:var(--tap);padding:0 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);color:var(--ink);font:700 16px var(--display);letter-spacing:.02em;text-transform:uppercase;outline-color:var(--hot)}
 .save-routine small{color:var(--muted);font:10px/1.5 var(--mono)}
+.save-routine-lab{margin-top:6px;color:var(--muted);font:13px var(--display)}
+.save-routine-list{display:flex;flex-direction:column;max-height:40vh;overflow-y:auto;border:1px solid var(--line);border-radius:var(--radius-sm);text-align:left}
 #modalOk:disabled{opacity:.4;cursor:default}
 @media(max-width:720px){
   .routine-card{flex-direction:column;align-items:stretch}

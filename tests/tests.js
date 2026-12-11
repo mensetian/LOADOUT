@@ -506,6 +506,14 @@ function run(frameWindow) {
       equal(rows[0].querySelector('.set-weight').value + rows[0].querySelector('.set-reps').value, '', 'queda vacía');
       equal(rows[1].querySelector('.set-reps').value, '8', 'la otra no se toca');
     });
+    test('guardar a mitad: lo hecho con sus reps, lo pendiente con las propuestas', () => {
+      const [a, ra] = faceCard('Sentadilla', 3), [b] = faceCard('Curl nuevo', 1);
+      fill(ra[0], '60', '6'); ra[1].dataset.targetReps = 5; // la 3.ª sin reps ni propuesta
+      const plan = w.planFromScreen([a, b]);
+      equal(plan.length, 1, 'el movimiento sin reps no entra');
+      equal(plan[0].name, 'Sentadilla', 'nombre');
+      equal(plan[0].sets.map(s => s.reps).join(','), '6,5', 'reps hechas y propuestas');
+    });
     test('números sin cero', () => {
       const [card] = faceCard('Press banca', 3);
       w.refreshSetNumbers(card);

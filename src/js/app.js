@@ -374,7 +374,7 @@ function paintRoutineHead() {
   el.textContent = cardio ? t('head.cardio') : (name || t('head.pickRoutine'));
   // En cardio no hay rutina que elegir: el título queda quieto y al lado va la vuelta a fuerza.
   $('#routineOpen').disabled=cardio; $('#routineOpenArrow').hidden=cardio;
-  $('#backStrength').hidden=!cardio; $('#moreCardio').hidden=cardio;
+  $('#backStrength').hidden=!cardio; $('#moreCardio').hidden=cardio; $('#moreSaveRoutine').hidden=cardio;
 }
 // Cuenta de la cabecera: filas de todas las tarjetas, las que ya tienen reps y
 // el tonelaje tecleado (en la unidad que se ve, como el resumen en vivo).
@@ -458,13 +458,29 @@ function routineChanged(entry) {
   if (!base?.length) return false;
   return !sameStructure(planFromSession(entry.exercises), base);
 }
-// De un toque: el nombre viene puesto. Si es el de una rutina que existe, el
-// botón dice "Reemplazar <nombre>"; cambiándolo, pasa a guardar una nueva.
-async function saveAsRoutine(entry) {
-  const exercises = planFromSession(entry.exercises); if (!exercises.length) return;
+// Lo que hay en pantalla a mitad del entrenamiento, hecho plan. Las series que
+// todavía no hiciste cuentan con las reps propuestas: la rutina es lo que
+// tienes armado, no solo lo terminado.
+// atajo: un movimiento sin reps escritas ni propuestas (recién agregado, nunca
+// hecho) no entra; si molesta, guardarlo con una serie vacía.
+const planFromScreen = list => list
+  .map(card => ({ name: $('.exercise-name', card).value.trim(),
+    sets: $$('.set-row', card).map(r => ({ reps: num($('.set-reps', r).value) || num(r.dataset.targetReps) })).filter(s => s.reps) }))
+  .filter(e => e.name && e.sets.length);
+// De un toque: el nombre viene puesto y debajo están tus rutinas. Tocar una la
+// reemplaza aunque hoy se llame distinto; escribir el nombre de una que existe
+// también ("Reemplazar <nombre>"). Reemplazar se deshace. Devuelve el nombre
+// guardado, o null si se canceló.
+async function saveAsRoutine(name, exercises, { onUndo } = {}) {
+  if (!exercises.length) { await showAlert(t('routines.nothingToSave')); return null; }
+  const plans = templates.filter(x => (x.name || '').trim());
+  const opt = p => `<button type="button" class="routine-option" data-name="${escapeHtml(p.name)}"><span class="routine-option-name">${escapeHtml(p.name)}</span>`
+    + `<span class="routine-option-meta">${(p.exercises || []).map(e => escapeHtml(e.name)).join(' · ')}</span></button>`;
   const html = `<span class="save-routine"><span class="save-routine-title">${escapeHtml(t('routines.saveAsTitle'))}</span>`
-    + `<input id="saveRoutineName" autocomplete="off" value="${escapeHtml(entry.name || '')}" placeholder="${escapeHtml(t('routines.namePlaceholder'))}"/>`
-    + `<small id="saveRoutineHint"></small></span>`;
+    + `<input id="saveRoutineName" autocomplete="off" value="${escapeHtml(name || '')}" placeholder="${escapeHtml(t('routines.namePlaceholder'))}"/>`
+    + `<small id="saveRoutineHint"></small>`
+    + (plans.length ? `<span class="save-routine-lab">${escapeHtml(t('routines.replaceOne'))}</span><span class="save-routine-list">${plans.map(opt).join('')}</span>` : '')
+    + `</span>`;
   const done = openDialog('', { html, okText: '', cancelText: t('modal.cancel') });
   const input = $('#saveRoutineName'), ok = $('#modalOk'), hint = $('#saveRoutineHint');
   const paint = () => {
@@ -475,12 +491,25 @@ async function saveAsRoutine(entry) {
   };
   input.oninput = paint;
   input.onkeydown = e => { if (e.key === 'Enter' && input.value.trim()) { e.preventDefault(); ok.click(); } };
+  $$('.save-routine-list .routine-option').forEach(b => b.onclick = () => { input.value = b.dataset.name; ok.click(); });
   paint();
-  if (!(await done)) return;
-  const typed = input.value.trim(); if (!typed) return;
-  const name = planFor(typed)?.name || typed; // reemplazar no la renombra: "pecho" sigue siendo "Pecho"
-  saveRoutinePlan(name, exercises);
-  showToast(t('routines.savedToast', { name }));
+  if (!(await done)) return null;
+  const typed = input.value.trim(); if (!typed) return null;
+  const old = planFor(typed);
+  const saved = old?.name || typed; // reemplazar no la renombra: "pecho" sigue siendo "Pecho"
+  const before = old?.exercises;
+  saveRoutinePlan(saved, exercises);
+  if (before) showToast(t('routines.updatedToast', { name: saved }), { action: t('toast.undo'), ms: 5000, onAction: () => { saveRoutinePlan(saved, before); onUndo?.(); } });
+  else showToast(t('routines.savedToast', { name: saved }));
+  return saved;
+}
+// Desde ⋯ a mitad del entrenamiento: lo guardado pasa a ser la rutina de hoy,
+// así al finalizar no avisa "cambiaste X" por algo que ya guardaste.
+async function saveScreenAsRoutine() {
+  const was = $('#sessionName').value.trim();
+  const rename = n => { $('#sessionName').value = n; if (activeSession) activeSession.name = n; paintRoutineHead(); saveDraft(); };
+  const saved = await saveAsRoutine(was, planFromScreen(cards()), { onUndo: () => rename(was) });
+  if (saved) rename(saved);
 }
 // --- Primer arranque --------------------------------------------------------
 // Una app de registro vacía no explica nada por sí sola: hasta que haya algo
@@ -1426,7 +1455,7 @@ async function finishSession() {
   // Un guardado normal no interrumpe; un récord sí merece su momento.
   // Si cambiaste la rutina, el aviso trae para guardarla y dura más: hay que
   // leerlo y decidir. Con récord, la hoja va primero y el aviso al cerrarla.
-  const offer = changed ? { action: t('routines.saveAs'), onAction: () => saveAsRoutine(entry), ms: 8000 } : null;
+  const offer = changed ? { action: t('routines.saveAs'), onAction: () => saveAsRoutine(entry.name, planFromSession(entry.exercises)), ms: 8000 } : null;
   const savedLine = t('session.savedToast', { n: entry.exercises.reduce((a, e) => a + e.sets.length, 0) });
   if (prs.length) {
     await showPRSheet(prs, score.total ? t('session.beatenSentence', { n: score.beaten, total: score.total }) : '');
@@ -2098,6 +2127,7 @@ document.addEventListener('change',e=>{
 },true);
 $('#backStrength').onclick=()=>setCaptureMode('strength');
 $('#moreCardio').onclick=()=>{ $('#moreMenu').hidePopover?.(); setCaptureMode('cardio'); };
+$('#moreSaveRoutine').onclick=()=>{ $('#moreMenu').hidePopover?.(); saveScreenAsRoutine(); };
 // Toque en el fondo (fuera de la caja de la hoja) la cierra; Esc la cierra el navegador.
 $('#routineSheet').addEventListener('click',e=>{ if(e.target!==e.currentTarget) return; const r=e.currentTarget.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) closeRoutineSheet(); });
@@ -2156,7 +2186,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  homeLists, weeksFrom, weeksHistory, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  homeLists, weeksFrom, weeksHistory, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
