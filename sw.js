@@ -2,7 +2,7 @@
 // OJO: al subirla, cambiar también el `?v=` de index.html al MISMO número (hay un
 // test que lo vigila). Es lo que impide que un teléfono junte el HTML nuevo con
 // el JS viejo: Chrome guarda los .js en memoria y ni le pregunta a este worker.
-const CACHE = 'loadout-v74';
+const CACHE = 'loadout-v75';
 // La letra (Space Grotesk) viene de Google: va en una caché aparte que no se borra al
 // subir de versión, así la app conserva su letra sin conexión aunque el teléfono
 // haya limpiado la caché del navegador.

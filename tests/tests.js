@@ -832,6 +832,28 @@ function run(frameWindow) {
       const r = w.weeksFrom(['2026-12-07','2026-12-07','2026-12-08','2026-11-30'], 3, new Date('2026-12-09T12:00'));
       equal(JSON.stringify(r), JSON.stringify([{monday:'2026-11-23',count:0},{monday:'2026-11-30',count:1},{monday:'2026-12-07',count:2}]));
     });
+    test('progreso: estado y meta de cada movimiento (agrupa por exKey)', () => {
+      const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
+      const S = (id, n, ex) => ({ id, date: d(n), name: 'T', exercises: ex.map(([name, sets]) => ({ name, sets: sets.map(([weight, reps]) => ({ weight, reps })) })) });
+      w.setSessions([
+        S('a', 20, [['Press banca', [[60,8],[60,8]]], ['Dominadas', [[0,8]]], ['Remo', [[50,10]]]]),
+        S('b', 10, [['press de banca', [[60,10],[60,10]]], ['Dominadas', [[0,10]]]]),
+        S('c', 3, [['Press  Banca', [[60,10],[60,10]]], ['Dominadas', [[0,9]]]]),
+        S('d', 60, [['Curl', [[10,10]]]]), S('e', 40, [['Curl', [[12,10]]]]),
+      ]);
+      // La referencia de «toca subir» es el día que se está anotando: hoy.
+      const act = w.getActive(), oldDate = act?.date; if (act) act.date = d(0);
+      const m = Object.fromEntries(w.moveStats().map(x => [x.key, x]));
+      if (act) act.date = oldDate;
+      equal(m['press banca'].hist.length, 3);
+      equal(m['press banca'].st.k, 'up');
+      equal(m['press banca'].goal.k, 'up');
+      equal(m.dominada.st.k, 'ok'); equal(m.dominada.st.n, 1);
+      equal(m.dominada.goal.reps, 10);
+      equal(m.curl.st.k, 'off');
+      equal(m.curl.goal.k, 'rep'); equal(m.curl.goal.reps.join(), '11');
+      equal(m.curl.pct, 20);
+    });
     test('calendario: el mes empieza en lunes y marca la racha desde su lunes hasta hoy', () => {
       // Diciembre 2026 arranca martes: 1 hueco. Racha desde el lunes 30-nov, hoy 09-dic.
       const kinds = {'2026-12-01':'s','2026-12-08':'c'};

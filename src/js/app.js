@@ -1736,22 +1736,31 @@ function renderTrends() {
     : `<small class="delta neutral">${vd.pct>=0?'▲':'▼'} ${Math.abs(vd.pct)}% ${t('summary.vsPrev')}</small>`;
   $('#cardLoad').innerHTML=`<span>${t('summary.load')}</span><strong>${nf(toDisplay(vd.current))} <em>${unitLabel()}</em></strong>${loadDelta}`;
 }
+// Récords: arriba las cartas de los 6 récords más nuevos, después el último,
+// los que más subiste y la lista completa (con carga y peso corporal aparte).
 function renderPRs() {
   const root=$('#prList'); if(!root) return;
-  const prs=personalRecords();
-  if(!prs.length){ root.innerHTML=`<p class="no-data">${t('pr.none')}</p>`; return; }
-  // Dos grupos: mezclar "128 kg" con "14 reps" en una sola lista ordenada no
-  // significa nada. Y se pintan TODOS: antes se cortaba en 10 sin avisar, y lo
-  // que se caía eran los récords más viejos, o sea los levantamientos grandes.
-  const row = r => `<div class="pr-row">`
-    + `<span class="pr-name">${escapeHtml(r.name)}</span>`
-    + `<span class="pr-set">${pairLabel(toDisplay(r.set.weight), r.set.reps)}</span>`
-    + `<strong class="pr-e1rm">${r.loaded ? `${Math.round(toDisplay(r.score))} ${unitLabel()}` : `${r.score} ${t('set.repsPlaceholder')}`}</strong>`
-    + `<span class="pr-date">${dateShort(r.date)}</span></div>`;
-  const grupo = (titulo, list) => list.length
-    ? `<h3 class="pr-group">${titulo} <b>${list.length}</b></h3><div class="pr-rows">${list.map(row).join('')}</div>` : '';
-  root.innerHTML = grupo(t('pr.loaded'), prs.filter(r => r.loaded))
-                 + grupo(t('pr.bodyweight'), prs.filter(r => !r.loaded));
+  const all=moveStats().sort((a,b)=>b.rec.date.localeCompare(a.rec.date));
+  if(!all.length){ root.innerHTML=`<p class="no-data">${t('pr.none')}</p>`; return; }
+  const big=m=>m.loaded?nfN(m.rec.best.weight):String(m.rec.v), unitOf=m=>m.loaded?unitLabel():t('set.repsPlaceholder');
+  const recFmt=m=>m.loaded?`${nfW(m.rec.best.weight)} × ${m.rec.best.reps}`:t('prog.repsN',{n:m.rec.v});
+  const wks=m=>Math.round((new Date(m.rec.date+'T12:00')-new Date(m.first.date+'T12:00'))/6048e5);
+  const deck=all.filter(m=>m.hist.length>=3).slice(0,6);
+  const card=(m,i)=>`<article class="rc-card"><span class="rc-no">${t('rec.cardNo',{i:i+1,n:deck.length})}</span><h3>${escapeHtml(m.name)}</h3><div class="rc-w">${big(m)}<small>${unitOf(m)}</small></div>${m.loaded?`<div class="rc-x">× ${m.rec.best.reps} ${t('set.repsPlaceholder')}</div>`:''}
+    <p>${m.loaded?t('rec.from',{a:nfW(m.first.top),b:nfW(m.rec.best.weight)}):t('rec.from',{a:t('prog.repsN',{n:m.first.v}),b:t('prog.repsN',{n:m.rec.v})})}${wks(m)?' '+t('rec.inWeeks',{n:wks(m)}):''}${m.pct>0?` · <b class="au">+${m.pct}%</b>`:''}</p><p class="rc-d">${dateShort(m.rec.date)}</p>
+    <div class="rc-fig">${sparkSvg(m.hist.map(h=>h.v),300,70,'var(--gold)',true)}</div></article>`;
+  const lt=all.find(m=>m.hist.length>=2)||all[0];
+  const pod=all.filter(m=>m.hist.length>=4&&m.loaded&&m.pct>0).sort((a,b)=>b.pct-a.pct).slice(0,3), order=[pod[1],pod[0],pod[2]];
+  const row=m=>`<div class="rc-row"><b>${escapeHtml(m.name)}</b><strong>${big(m)}<small> ${unitOf(m)}</small></strong><small>${m.loaded?`× ${m.rec.best.reps} ${t('set.repsPlaceholder')} · `:''}${dateShort(m.rec.date)}</small><small>${m.pct>0?'+'+m.pct+'%':''}</small></div>`;
+  const grupo=(titulo,list)=>list.length?`<h3 class="pg-h">${titulo} · ${list.length}</h3>${list.map(row).join('')}`:'';
+  root.innerHTML=(deck.length?`<div class="rc-deck">${deck.map(card).join('')}</div><div class="rc-dots">${deck.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</div><div class="rc-dnav"><button type="button" data-d="-1" aria-label="${t('rec.prev')}">‹</button><button type="button" data-d="1" aria-label="${t('rec.next')}">›</button></div>`:'')
+    +`<section class="rc-last"><small>★ ${t('rec.last')} · ${dateShort(lt.rec.date)}</small><b>${escapeHtml(recFmt(lt))}</b><span>${escapeHtml(lt.name)}${lt.pct>0?` · ${t('rec.sinceFirst',{n:lt.pct})}`:''}</span></section>`
+    +(pod.length?`<h3 class="pg-h">${t('rec.most')}</h3><div class="rc-podium">${order.map((m,i)=>m?`<div class="rc-pod p${[2,1,3][i]}"><em>${[2,1,3][i]}º</em><b>${escapeHtml(m.name)}</b><small>+${m.pct}%</small><small>${nfW(m.first.top)} → ${nfW(m.rec.best.weight)}</small></div>`:'<div></div>').join('')}</div>`:'')
+    +grupo(t('pr.loaded'),all.filter(m=>m.loaded))+grupo(t('pr.bodyweight'),all.filter(m=>!m.loaded));
+  const dk=root.querySelector('.rc-deck'); if(!dk) return;
+  const dots=$$('.rc-dots i',root), cur=()=>Math.round(dk.scrollLeft/(dk.firstElementChild.offsetWidth+12));
+  dk.onscroll=()=>{ const i=cur(); dots.forEach((d,j)=>d.classList.toggle('on',i===j)); };
+  $$('.rc-dnav button',root).forEach(b=>b.onclick=()=>dk.scrollTo({left:Math.max(0,cur()+ +b.dataset.d)*(dk.firstElementChild.offsetWidth+12),behavior:'smooth'}));
 }
 function updateDashboard() {
   renderStreak(); renderTrends(); renderHistory(); populateProgress(); renderPRs(); renderCardio(); renderOnboarding(); window.renderConfig?.(); window.renderBackupStatus?.(); window.renderSnapshotStatus?.();
@@ -1974,7 +1983,6 @@ async function deleteEditing() {
   updateDashboard();
   window.driveAutoSync?.();
 }
-function populateProgress() { const names=[...new Set(sessions.flatMap(s=>s.exercises.map(e=>e.name)).filter(Boolean))]; const sel=$('#progressExercise'), current=sel.value; sel.innerHTML=names.length?names.map(n=>`<option>${escapeHtml(n)}</option>`).join(''):`<option>${t('progress.noExercises')}</option>`; if(names.includes(current))sel.value=current; renderGlobalStats(); renderProgress(); }
 
 // --- Resumen global ---------------------------------------------------------
 // Encabeza la vista de progreso: la foto acumulada antes del detalle por movimiento.
@@ -2029,49 +2037,120 @@ function renderGlobalStats() {
 // 1RM estimado (fórmula de Epley): peso × (1 + reps/30). Mide fuerza real
 // aunque cambies de repeticiones, mejor que la carga máxima a secas.
 const e1rm = s => (s.weight||0) * (1 + (s.reps||0)/30);
-const PROGRESS_METRICS = ['e1rm','volume','max'];
-let progressMetric = 'e1rm';
-// Devuelve ya convertido a la unidad activa: solo se usa para pintar el gráfico.
-const metricValue = (r,m) => toDisplay(m==='e1rm' ? r.e1rm : m==='volume' ? r.volume : r.max);
-function renderProgress() {
-  const name=$('#progressExercise').value;
-  const records=[...sessions].sort((a,b)=>a.date.localeCompare(b.date))
-    .flatMap(s=>s.exercises.filter(e=>e.name===name).map(e=>{
-      const top=e.sets.reduce((b,x)=> e1rm(x) > (b?e1rm(b):-1) ? x : b, null);
-      return { date:s.date, max:Math.max(0,...e.sets.map(x=>x.weight)), volume:e.sets.reduce((t,x)=>t+x.weight*x.reps,0), e1rm:Math.max(0,...e.sets.map(e1rm)), top };
-    }));
-  const root=$('#progressContent');
-  if(!records.length){ root.innerHTML=`<p class="no-data">${t('progress.noData')}</p>`; return; }
-  const last=records.at(-1), first=records[0];
-  const bestE=Math.max(...records.map(r=>r.e1rm));
-  const bestRec=records.reduce((b,r)=> e1rm(r.top||{}) > e1rm(b.top||{}) ? r : b);
-  const diff=last.e1rm-first.e1rm, pct=first.e1rm>0 ? Math.round(diff/first.e1rm*100) : 0;
-  const bars=records.slice(-8), maxVal=Math.max(...bars.map(r=>metricValue(r,progressMetric)),1);
-  const fmt=v=> progressMetric==='max' ? Math.round(v*10)/10 : Math.round(v);
-  const recent=[...records].slice(-6).reverse();
-  const topLabel=r=> r.top ? pairLabel(toDisplay(r.top.weight),r.top.reps) : '—';
-  root.innerHTML=`
-    <p class="progress-note">${t('progress.note')}</p>
-    <div class="progress-stats">
-      <article class="progress-stat"><span>${t('progress.e1rmNow')}</span><strong>${Math.round(toDisplay(last.e1rm))} ${unitLabel()}</strong></article>
-      <article class="progress-stat"><span>${t('progress.e1rmBest')}</span><strong>${Math.round(toDisplay(bestE))} ${unitLabel()}</strong></article>
-      <article class="progress-stat"><span>${t('progress.change')}</span><strong>${diff>=0?'+':''}${Math.round(toDisplay(diff))} ${unitLabel()} · ${pct>=0?'+':''}${pct}%</strong></article>
-      <article class="progress-stat"><span>${t('progress.bestSet')}</span><strong>${topLabel(bestRec)}</strong></article>
-    </div>
-    <div class="metric-switch">${PROGRESS_METRICS.map(m=>`<button data-metric="${m}" class="${m===progressMetric?'is-active':''}">${t('progress.metric.'+m)}</button>`).join('')}</div>
-    <div class="progress-cols">
-    <article class="chart-card">
-      <h3>${escapeHtml(name)}</h3>
-      <p>${t('progress.chartMetric',{metric:t('progress.metric.'+progressMetric), n:bars.length})}</p>
-      <div class="bar-chart">${bars.map(r=>{const v=metricValue(r,progressMetric);return `<div class="bar-wrap"><span class="bar-value">${fmt(v)}</span><div class="bar" style="height:${Math.max(8,v/maxVal*115)}px"></div><span class="bar-label">${new Date(r.date+'T12:00').toLocaleDateString(dateLocale(),{day:'2-digit',month:'2-digit'})}</span></div>`}).join('')}</div>
-    </article>
-    <div class="recent-table">
-      <div class="recent-row head"><span>${t('progress.col.date')}</span><span>${t('progress.col.top')}</span><span>${t('progress.col.e1rm')}</span><span class="col-vol">${t('progress.col.volume',{unit:unitLabel()})}</span></div>
-      ${recent.map(r=>`<div class="recent-row"><span>${dateFmt(r.date)}</span><span>${topLabel(r)}</span><strong>${Math.round(toDisplay(r.e1rm))}</strong><span class="col-vol">${Math.round(toDisplay(r.volume))}</span></div>`).join('')}
-    </div>
-    </div>`;
-  $$('.metric-switch button').forEach(b=>b.onclick=()=>{ progressMetric=b.dataset.metric; renderProgress(); });
+// --- Progreso por movimiento ------------------------------------------------
+// Una ficha por movimiento (agrupado por exKey, así "Press banca" y "press
+// de banca" son el mismo). Cada sesión aporta: la carga de trabajo (la más
+// alta), las reps de las series con esa carga y su mejor marca (e1RM con carga,
+// reps sin ella). Si el movimiento cambió de con carga a sin carga, cuenta solo
+// la forma de la última vez: mezclar kg con reps no se puede comparar.
+const MOVE_OFF_DAYS = 28, MOVE_FLAT_SESSIONS = 4;
+function moveStats(today = todayKey()) {
+  const moves = new Map();
+  [...sessions].sort((a,b)=>a.date.localeCompare(b.date)).forEach(s => s.exercises.forEach(e => {
+    const key = exKey(e.name); if (!key || !e.sets?.length) return;
+    let m = moves.get(key); if (!m) moves.set(key, m = { key, name: e.name.trim(), hist: [] });
+    m.name = e.name.trim();
+    const top = Math.max(0, ...e.sets.map(x => x.weight || 0)), loaded = top > 0;
+    const score = x => loaded ? e1rm(x) : (x.reps || 0);
+    const best = e.sets.reduce((b,x) => score(x) > (b ? score(b) : -1) ? x : b, null);
+    m.hist.push({ date: s.date, top, loaded, best, v: best ? score(best) : 0,
+      reps: e.sets.filter(x => (x.weight || 0) === top && x.reps > 0).map(x => x.reps) });
+  }));
+  const ago = d => Math.round((new Date(today+'T12:00') - new Date(d+'T12:00')) / 86400000);
+  return [...moves.values()].map(m => {
+    const loaded = m.hist.at(-1).loaded;
+    const h = m.hist.filter(x => x.loaded === loaded && x.v > 0); if (!h.length) return null;
+    const vals = h.map(x => x.v), bi = vals.lastIndexOf(Math.max(...vals)), rec = h[bi], first = h[0], last = h.at(-1);
+    const since = h.length - 1 - bi;
+    const pct = first.v > 0 ? Math.round((rec.v - first.v) / first.v * 100) : 0;
+    const prog = loaded ? progressionFor(m.name) : null;
+    let st;
+    if (ago(last.date) > MOVE_OFF_DAYS) st = { k: 'off', weeks: Math.round(ago(last.date) / 7) };
+    else if (prog) st = { k: 'up' };
+    else if (since === 0 && h.length > 1) st = { k: 'pr' };
+    else if (since >= MOVE_FLAT_SESSIONS) st = { k: 'flat', n: since };
+    else st = { k: 'ok', n: since };
+    // Próxima meta: la misma regla que Capturar. Si toca subir, superar la
+    // carga; si no, una rep más en la serie más floja; sin carga, una rep más
+    // que tu mejor serie de la última vez.
+    let goal;
+    if (!loaded) { const r = Math.max(...last.reps, 0); goal = { k: 'reps', reps: r + 1, best: r }; }
+    else if (prog) goal = { k: 'up', w: last.top, reps: last.reps, range: prog.goal || 0 };
+    else { const lo = last.reps.indexOf(Math.min(...last.reps)); goal = { k: 'rep', w: last.top, reps: last.reps.map((r,i) => i === lo ? r + 1 : r), from: last.reps }; }
+    return { key: m.key, name: m.name, loaded, hist: h, rec, first, last, pct, st, goal };
+  }).filter(Boolean);
 }
+const nfW = kg => `${Number(toDisplay(kg)).toLocaleString(dateLocale(), {maximumFractionDigits:1})} ${unitLabel()}`;
+const nfN = kg => Number(toDisplay(kg)).toLocaleString(dateLocale(), {maximumFractionDigits:1});
+const moveLabel = m => m.loaded ? `${nfW(m.first.top)} → ${nfW(m.last.top)}` : t('prog.repsRange', {a: m.first.v, b: m.last.v});
+function stText(st) {
+  if (st.k === 'off') return t('prog.st.off', {n: st.weeks});
+  if (st.k === 'flat') return t('prog.st.flat', {n: st.n});
+  if (st.k === 'ok') return st.n ? t(st.n === 1 ? 'prog.st.ok1' : 'prog.st.ok', {n: st.n}) : t('prog.st.first');
+  return t('prog.st.' + st.k);
+}
+function goalText(g) {
+  if (g.k === 'reps') return { t: t('prog.goal.reps', {n: g.reps}), why: t('prog.why.reps', {n: g.best}) };
+  if (g.k === 'up') return { t: t('prog.goal.up', {w: nfW(g.w)}), why: g.range ? t('prog.why.upRange', {w: nfW(g.w), n: g.range}) : t('prog.why.up', {w: nfW(g.w), r: g.reps.join('·')}) };
+  return { t: `${nfW(g.w)} × ${g.reps.join('·')}`, why: t('prog.why.rep', {r: g.from.join('·')}) };
+}
+function sparkSvg(vals, w, h, col, stretch) {
+  const mx = Math.max(...vals), mn = Math.min(...vals), r = mx - mn || 1;
+  const pts = vals.map((v,i) => [vals.length > 1 ? i/(vals.length-1)*(w-4)+2 : w/2, h-3-(v-mn)/r*(h-6)]);
+  const l = pts.at(-1);
+  return `<svg viewBox="0 0 ${w} ${h}"${stretch?' preserveAspectRatio="none"':''} aria-hidden="true"><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>${stretch?'':`<circle cx="${l[0]}" cy="${l[1]}" r="3" fill="${col}"/>`}</svg>`;
+}
+let progressKey = null;
+function populateProgress() { renderGlobalStats(); renderProgress(); }
+function renderProgress() {
+  const list = $('#progressList'), detail = $('#progressDetail'); if (!list) return;
+  const all = moveStats(), open = progressKey && all.find(m => m.key === progressKey);
+  list.hidden = !!open; detail.hidden = !open;
+  $('#progressView').classList.toggle('is-detail', !!open);
+  if (open) return renderMoveDetail(open);
+  const many = all.filter(m => m.hist.length >= 2).sort((a,b) => b.hist.length - a.hist.length);
+  if (!many.length) { list.innerHTML = `<p class="no-data">${t('progress.noData')}</p>`; return; }
+  const col = k => k === 'flat' ? 'var(--red)' : k === 'off' ? 'var(--muted)' : 'var(--hot)';
+  list.innerHTML = ['up','pr','ok','flat','off'].map(k => {
+    const l = many.filter(m => m.st.k === k); if (!l.length) return '';
+    return `<h3 class="pg-h">${t('prog.group.' + k)} · ${l.length}</h3>` + l.map(m => `<button type="button" class="pg-mv" data-mv="${escapeHtml(m.key)}"><b>${escapeHtml(m.name)}</b>${sparkSvg(m.hist.map(h => m.loaded ? h.top : h.v), 84, 34, col(k))}<small>${moveLabel(m)} · ${t('prog.times', {n: m.hist.length})}<br><span class="pg-chip ${k}">${escapeHtml(stText(m.st))}</span></small></button>`).join('');
+  }).join('');
+  $$('.pg-mv', list).forEach(b => b.onclick = () => { progressKey = b.dataset.mv; renderProgress(); window.scrollTo({top: 0}); });
+}
+function renderMoveDetail(m) {
+  const root = $('#progressDetail'), f = m.first, l = m.last;
+  const wks = Math.round((new Date(l.date+'T12:00') - new Date(f.date+'T12:00')) / 6048e5);
+  const lab = h => m.loaded ? `${nfW(h.top)}<small>× ${h.reps.join('·')}</small>` : t('prog.repsN', {n: h.v});
+  const g = goalText(m.goal);
+  root.innerHTML = `<button type="button" class="pg-back">‹ ${t('tabs.progress')}</button><h2 class="pg-title">${escapeHtml(m.name)}</h2>
+    <div class="pg-vs"><div><small>${t('prog.firstTime')} · ${dateShort(f.date)}</small><b>${lab(f)}</b></div><span class="pg-ar">→</span><div class="now"><small>${t('prog.lastTime')} · ${dateShort(l.date)}</small><b>${lab(l)}</b></div></div>
+    <div class="pg-pct">${m.pct >= 0 ? '+' : ''}${m.pct}%</div><p class="pg-sub">${t(m.loaded ? 'prog.pctLoaded' : 'prog.pctReps', {n: wks})}</p>
+    <h3 class="pg-h">${t('prog.stairsTitle')}</h3><p class="pg-sub">${t(m.loaded ? 'prog.stairsSub' : 'prog.stairsSubReps')}</p>
+    <div class="pg-fig"><svg></svg></div>
+    <div class="pg-meta"><small>${t('prog.nextGoal')}</small><b>${escapeHtml(g.t)}</b><small>${escapeHtml(g.why)}</small></div>
+    <h3 class="pg-h">${t('prog.lastTimes')}</h3>
+    <table class="pg-tbl">${[...m.hist].reverse().slice(0, 6).map(h => `<tr><td>${dateShort(h.date)}${h === m.rec ? ' <span class="pg-star">★</span>' : ''}</td><td>${m.loaded ? `${nfW(h.top)} × ${h.reps.join('·')}` : t('prog.repsN', {n: h.reps.join('·')})}</td></tr>`).join('')}</table>`;
+  root.querySelector('.pg-back').onclick = () => { progressKey = null; renderProgress(); };
+  drawStairs(m);
+}
+// Escalera del peso de trabajo: sube un escalón con cada aumento («+X») y bajo
+// cada meseta, las reps de la primera serie al empezar y al terminar ese peso.
+function drawStairs(m) {
+  const box = $('#progressDetail .pg-fig svg'); if (!box || !box.clientWidth) return;
+  const h = m.hist, W = box.clientWidth, H = box.clientHeight, pad = 30;
+  const vals = h.map(z => m.loaded ? z.top : z.v), mx = Math.max(...vals), mn = Math.min(...vals) * 0.92;
+  const x = i => pad + i * (W - pad - 12) / Math.max(1, h.length - 1), y = v => H - 18 - (v - mn) / (mx - mn || 1) * (H - 44);
+  const num = v => m.loaded ? nfN(v) : String(v);
+  let d = `M${x(0)},${y(vals[0])}`; vals.forEach((v,i) => { if (i) d += ` H${x(i)} V${y(v)}`; });
+  let lbl = ''; vals.forEach((v,i) => { if (i && v > vals[i-1]) lbl += `<text x="${x(i)}" y="${y(v)-9}" fill="var(--hot)" font-size="11" font-weight="700" text-anchor="middle">+${num(v - vals[i-1])}</text>`; });
+  let plat = '';
+  if (m.loaded) { let i = 0; while (i < h.length) { let j = i; while (j + 1 < h.length && vals[j+1] === vals[i]) j++;
+    const a = h[i].reps[0], b = h[j].reps[0]; plat += `<text x="${(x(i)+x(j))/2}" y="${y(vals[i])+17}" fill="var(--ink)" font-size="11" text-anchor="middle" opacity=".8">${a === b || j === i ? a : a + '→' + b}</text>`; i = j + 1; } }
+  box.innerHTML = `${plat}<line x1="${pad}" x2="${W}" y1="${H-18}" y2="${H-18}" stroke="var(--line)"/><text x="0" y="${y(mx)+4}" fill="var(--muted)" font-size="11">${num(mx)}</text><text x="0" y="${y(vals[0])+4}" fill="var(--muted)" font-size="11">${num(vals[0])}</text>
+    <path d="${d} H${W-4}" fill="none" stroke="var(--hot)" stroke-width="3" stroke-linejoin="round"/>${vals.map((v,i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${h[i] === m.rec ? 5 : 3}" fill="${h[i] === m.rec ? 'var(--gold)' : 'var(--hot)'}"/>`).join('')}${lbl}
+    <text x="${pad}" y="${H-3}" fill="var(--muted)" font-size="11">${dateShort(h[0].date)}</text><text x="${W-4}" y="${H-3}" fill="var(--muted)" font-size="11" text-anchor="end">${dateShort(h.at(-1).date)}</text>`;
+}
+addEventListener('resize', () => { if (progressKey && $('#progressView')?.classList.contains('active')) renderProgress(); });
 // --- Temporizador de descanso ---
 let restInterval=null, restTimeout=null, restTick=null, restEnds=0, restTotal=0, restDuration=Number(localStorage.getItem('loadout-rest-default'))||90;
 function fmtRest(s){s=Math.max(0,s);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
@@ -2326,9 +2405,9 @@ $$('.tab').forEach(tab=>tab.onclick=async()=>{
   $$('.view').forEach(v=>v.classList.toggle('active',v.id===`${tab.dataset.view}View`));
   window.scrollTo({top:0,behavior:'instant'});
   syncChrome();
-  if(tab.dataset.view==='progress')populateProgress();if(tab.dataset.view==='history')renderHistory();if(tab.dataset.view==='records')renderPRs();if(tab.dataset.view==='config')window.renderConfig?.();
+  if(tab.dataset.view==='progress'){progressKey=null;populateProgress();}if(tab.dataset.view==='history')renderHistory();if(tab.dataset.view==='records')renderPRs();if(tab.dataset.view==='config')window.renderConfig?.();
 });
-$$('#historyModes button').forEach(b=>b.onclick=()=>{ calMode=b.dataset.mode; renderHistory(); }); $('#historySearch').oninput=renderHistory; $('#historyPeriod').onchange=renderHistory; $('#progressExercise').onchange=renderProgress; $('#themeButton').onclick=()=>document.body.classList.toggle('dark');
+$$('#historyModes button').forEach(b=>b.onclick=()=>{ calMode=b.dataset.mode; renderHistory(); }); $('#historySearch').oninput=renderHistory; $('#historyPeriod').onchange=renderHistory; $('#themeButton').onclick=()=>document.body.classList.toggle('dark');
 $('#exportData').onclick=()=>{const payload={app:'LOADOUT',version:1,exportedAt:new Date().toISOString(),sessions,templates,cardio,deleted:deletedIds};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`${t('export.filename')}-${todayKey()}.json`;link.click();URL.revokeObjectURL(link.href);window.markBackupDone?.();};
 $('#importData').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{const payload=JSON.parse(await file.text());if(!Array.isArray(payload.sessions))throw new Error();if(!(await showConfirm(t('import.confirm',{n:payload.sessions.length}),{danger:true,okText:t('import.ok')})))return;window.snapshot?.(t('import.reason'));deletedIds=mergeDeleted(deletedIds,payload.deleted);saveDeleted();sessions=payload.sessions;if(Array.isArray(payload.templates)){templates=payload.templates;saveTemplates();}if(Array.isArray(payload.cardio)){cardio=payload.cardio;saveCardio();}save();clearDraft();activeSession=makeSession();renderActiveSession();updateDashboard();await showAlert(t('import.done'));}catch{await showAlert(t('import.invalid'));}finally{event.target.value='';}};
 // Recupera el borrador de la sesión en curso si se recargó/cerró sin finalizar.
@@ -2360,7 +2439,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  homeLists, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  homeLists, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
