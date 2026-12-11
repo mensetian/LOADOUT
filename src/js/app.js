@@ -1759,7 +1759,7 @@ function renderPRs() {
   const row=m=>`<div class="rc-row tap" role="button" tabindex="0" data-mv="${escapeHtml(m.key)}"><b>${escapeHtml(m.name)}</b><strong>${big(m)}<small> ${unitOf(m)}</small></strong><small>${m.loaded?`× ${m.rec.best.reps} ${t('set.repsPlaceholder')} · `:''}${dateShort(m.rec.date)}</small><small>${m.pct>0?'+'+m.pct+'%':''}</small></div>`;
   const grupo=(titulo,list)=>list.length?`<h3 class="pg-h">${titulo} · ${list.length}</h3>${list.map(row).join('')}`:'';
   root.innerHTML=(deck.length?`<div class="rc-deck">${deck.map(card).join('')}</div><div class="rc-dots">${deck.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</div><div class="rc-dnav"><button type="button" data-d="-1" aria-label="${t('rec.prev')}">‹</button><button type="button" data-d="1" aria-label="${t('rec.next')}">›</button></div>`:'')
-    +`<section class="rc-last tap" role="link" tabindex="0" data-day="${lt.rec.date}"><small>★ ${t('rec.last')} · ${dateShort(lt.rec.date)}</small><b>${escapeHtml(recFmt(lt))}</b><span>${escapeHtml(lt.name)}${lt.pct>0?` · ${t('rec.sinceFirst',{n:lt.pct})}`:''}</span></section>`
+    +`<section class="rc-last tap" role="link" tabindex="0" data-day="${escapeHtml(lt.rec.date)}"><small>★ ${t('rec.last')} · ${dateShort(lt.rec.date)}</small><b>${escapeHtml(recFmt(lt))}</b><span>${escapeHtml(lt.name)}${lt.pct>0?` · ${t('rec.sinceFirst',{n:lt.pct})}`:''}</span></section>`
     +(pod.length?`<h3 class="pg-h">${t('rec.most')}</h3><div class="rc-podium">${order.map((m,i)=>m?`<div class="rc-pod tap p${[2,1,3][i]}" role="button" tabindex="0" data-mv="${escapeHtml(m.key)}"><em>${[2,1,3][i]}º</em><b>${escapeHtml(m.name)}</b><small>+${m.pct}%</small><small>${nfW(m.first.top)} → ${nfW(m.rec.best.weight)}</small></div>`:'<div></div>').join('')}</div>`:'')
     +grupo(t('pr.loaded'),all.filter(m=>m.loaded))+grupo(t('pr.bodyweight'),all.filter(m=>!m.loaded));
   $$('[data-mv]',root).forEach(el=>tapable(el,()=>openMove(el.dataset.mv)));
@@ -1774,7 +1774,7 @@ function renderPRs() {
 const viewOn = v => $(`#${v}View`)?.classList.contains('active');
 function updateDashboard() {
   // Si el día o la ficha abiertos se quedaron sin nada (p. ej. borraste la sesión), vuelve atrás.
-  if ((nav.cur.day && !dayHas(nav.cur.day)) || (nav.cur.mv && !moveName(nav.cur.mv))) navBack();
+  navPrune();
   renderStreak(); renderTrends(); if (viewOn('history')) renderHistory(); if (viewOn('progress')) populateProgress(); if (viewOn('records')) renderPRs(); renderCardio(); renderOnboarding(); window.renderConfig?.(); window.renderBackupStatus?.(); window.renderSnapshotStatus?.();
 }
 // El LOG agrupa por mes y muestra cada sesión plegada: con muchas sesiones, la
@@ -1874,7 +1874,7 @@ function renderCalendar() {
   const monthBlock=(y,m)=>{ const mk=`${y}-${String(m+1).padStart(2,'0')}`;
     const cells=calMonth(y,m,kindOf,from,today).map(c=>{ if(!c) return '<span class="cd o"></span>';
       const cls=`cd${c.kind?' '+c.kind:''}${c.streak?' st':''}${c.first?' first':''}${c.today?' t':''}`;
-      return c.kind?`<button type="button" class="${cls}" data-day="${c.key}" aria-label="${dayFmt.format(new Date(c.key+'T12:00'))}: ${kindLabel[c.kind]}"><i></i><span>${c.day}</span></button>`:`<span class="${cls}"><i></i><span>${c.day}</span></span>`; }).join('');
+      return c.kind?`<button type="button" class="${cls}" data-day="${escapeHtml(c.key)}" aria-label="${dayFmt.format(new Date(c.key+'T12:00'))}: ${kindLabel[c.kind]}"><i></i><span>${c.day}</span></button>`:`<span class="${cls}"><i></i><span>${c.day}</span></span>`; }).join('');
     const ms=sessions.filter(s=>s.date?.startsWith(mk)).length, mc=cardio.filter(c=>c.date?.startsWith(mk)).length, nd=all.filter(k=>k.startsWith(mk)).length;
     return `<section class="mblk"><div class="mh"><b>${escapeHtml(monthFmt.format(new Date(mk+'-01T12:00')))}${y!==now.getFullYear()?` <small>${y}</small>`:''}</b><span>${countLabel('cal.days',nd)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></div><div class="cal">${heads}${cells}</div></section>`; };
   let i=0;
@@ -1900,8 +1900,9 @@ function renderCalendar() {
 // número de esa vez. Más peso → 'up', menos → 'dn'; mismo peso → diferencia de
 // reps. Una serie sin reps (de cualquiera de los dos lados) no se compara.
 function setDeltas(prevSets, nowSets) {
-  return (nowSets || []).map((z, i) => {
-    const q = (prevSets || [])[i];
+  const p = prevSets || [], n = nowSets || [], off = p.length - n.length;
+  return n.map((z, i) => {
+    const q = p[i + off];
     if (!q || !(z.reps > 0) || !(q.reps > 0)) return null;
     const dw = (z.weight || 0) - (q.weight || 0);
     if (Math.abs(dw) >= SAME_KG) return { kg: dw > 0 ? 'up' : 'dn' };
@@ -1944,21 +1945,22 @@ function renderDay() {
   const stats = moveStats(), setTxt = x => x.weight ? `${nfN(x.weight)} × ${x.reps || 0}` : t('prog.repsN', {n: x.reps || 0});
   const nameKey = s => (s.name || '').trim().toLowerCase();
   const sessHead = s => { const p = nameKey(s) && sessions.filter(x => x.date < s.date && nameKey(x) === nameKey(s)).sort((a,b) => b.date.localeCompare(a.date))[0];
-    const dv = p && sessionVolume(p) ? Math.round((sessionVolume(s) - sessionVolume(p)) / sessionVolume(p) * 100) : null;
+    let dv = p && sessionVolume(p) ? Math.round((sessionVolume(s) - sessionVolume(p)) / sessionVolume(p) * 100) : null;
+    if (dv != null && Math.abs(dv) > 200) dv = null; // la anterior fue muy corta: el % no dice nada
     const name = s.name || t('history.unnamed');
     return `<header><div><h3 class="k">${escapeHtml(name)}</h3><small>${dv == null ? countLabel('day.moves', groupByKey(s.exercises).length) : escapeHtml(t('day.vsSame', {p: (dv >= 0 ? '+' : '') + dv, name, d: dateShort(p.date)}))}</small></div><button type="button" class="secondary-button dd-edit" data-id="${escapeHtml(s.id)}">${t('history.edit')}</button></header>`; };
   const exRow = g => { const p = prevExercise(g.key, k), m = stats.find(x => x.key === g.key), rec = m && isDayRecord(m.hist, k), ds = setDeltas(p?.sets, g.sets);
     const now = g.sets.map((z, j) => { const x = ds[j];
       return setTxt(z) + (!x ? '' : x.kg ? ` <em class="${x.kg}">${x.kg === 'up' ? '↑' : '↓'} ${unitLabel()}</em>` : x.d > 0 ? ` <em class="up">+${x.d}</em>` : x.d < 0 ? ` <em class="dn">${x.d}</em>` : ''); }).join('<br>');
     const btn = m ? `button type="button" class="dd-ex" data-mv="${escapeHtml(g.key)}"` : 'div class="dd-ex"';
-    return `<${btn}><span class="t"><b>${rec ? `<span class="au" aria-label="${t('day.record')}">★</span> ` : ''}${escapeHtml(g.name)}</b>${m ? '<i aria-hidden="true">›</i>' : ''}</span>
+    return `<${btn}><span class="t"><b>${rec ? `<span class="au" role="img" aria-label="${t('day.record')}">★</span> ` : ''}${escapeHtml(g.name)}</b>${m ? '<i aria-hidden="true">›</i>' : ''}</span>
       <span class="ab"><span><small>${p ? t('day.prev', {d: dateShort(p.date)}) : t('day.firstTime')}</small>${p ? p.sets.map(setTxt).join('<br>') : '—'}</span><span class="now"><small>${t('day.this')}</small>${now}</span></span></${m ? 'button' : 'div'}>`; };
   root.innerHTML = `<button type="button" class="pg-back" data-back>‹ ${escapeHtml(navLabel(nav.stack.at(-1)))}</button><h2 class="dd-title">${escapeHtml(dayLong(k))}</h2>
     <div class="dd-chips">${wkNo ? `<span class="k">${t('day.streakWeek', {n: wkNo})}</span>` : ''}<span>${countLabel('day.inWeek', inWeek)}</span>${ss.length > 1 ? `<span>${t('day.sessions', {n: ss.length})}</span>` : ''}</div>
-    ${ss.length ? `<div class="dd-stats"><div><b>${E}</b><small>${t(E === 1 ? 'day.statMove1' : 'day.statMoves')}</small></div><div><b>${N}</b><small>${t(N === 1 ? 'day.statSet1' : 'day.statSets')}</small></div><div><b>${Math.round(toDisplay(V)).toLocaleString(dateLocale())}</b><small>${t('day.statLoad', {u: unitLabel()})}</small></div></div><p class="pg-sub">${t('day.hint')}</p>` : ''}
+    ${ss.length ? `<div class="dd-stats"><div><b>${E}</b><small>${t(E === 1 ? 'day.statMove1' : 'day.statMoves')}</small></div><div><b>${N}</b><small>${t(N === 1 ? 'day.statSet1' : 'day.statSets')}</small></div>${Math.round(toDisplay(V)) ? `<div><b>${Math.round(toDisplay(V)).toLocaleString(dateLocale())}</b><small>${t('day.statLoad', {u: unitLabel()})}</small></div>` : ''}</div><p class="pg-sub">${t('day.hint')}</p>` : ''}
     ${ss.map((s, j) => `<section class="dd-sess">${sessHead(s)}${groups[j].map(exRow).join('')}</section>`).join('')}
     ${cs.length ? `<h3 class="pg-h">${t('cal.cardio')}</h3>${cs.map(c => `<div class="dd-ex dd-cardio"><span class="t"><b class="g">${escapeHtml(c.activity || '')}</b><button type="button" class="secondary-button dd-cedit" data-id="${escapeHtml(c.id)}">${t('history.edit')}</button></span><small>${c.minutes ? t('cardio.minutes', {n: c.minutes}) : ''}${c.note ? ' · ' + escapeHtml(c.note) : ''}</small></div>`).join('')}` : ''}
-    <div class="dd-nav"><button type="button" data-dnav="${pv || ''}"${pv ? ` aria-label="${t('day.prevDay')}: ${dateShort(pv)}"` : ' disabled'}>‹ ${pv ? dateShort(pv) : ''}</button><button type="button" data-dnav="${nx || ''}"${nx ? ` aria-label="${t('day.nextDay')}: ${dateShort(nx)}"` : ' disabled'}>${nx ? dateShort(nx) : ''} ›</button></div>`;
+    <div class="dd-nav"><button type="button" data-dnav="${escapeHtml(pv || '')}"${pv ? ` aria-label="${t('day.prevDay')}: ${dateShort(pv)}"` : ' disabled'}>‹ ${pv ? dateShort(pv) : ''}</button><button type="button" data-dnav="${escapeHtml(nx || '')}"${nx ? ` aria-label="${t('day.nextDay')}: ${dateShort(nx)}"` : ' disabled'}>${nx ? dateShort(nx) : ''} ›</button></div>`;
   root.querySelector('[data-back]').onclick = navBack;
   $$('.dd-edit', root).forEach(b => b.onclick = () => editSession(b.dataset.id));
   $$('.dd-cedit', root).forEach(b => b.onclick = () => editCardio(b.dataset.id));
@@ -1981,7 +1983,7 @@ function editSession(id) {
   editingSession = JSON.parse(JSON.stringify(s));
   renderEditing();
   editBaseline = editSnapshot();
-  showEditView(true);
+  navGo({tab: nav.cur.tab, edit: id});
 }
 let editBaseline = '';
 const editSnapshot = () => JSON.stringify([$('#editName').value.trim(), $('#editDate').value, collectEditingExercises()]);
@@ -2036,19 +2038,12 @@ function collectEditingExercises() {
   })).filter(e => e.name && e.sets.length);
 }
 
-function showEditView(on) {
-  $('#editView').classList.toggle('active', on);
-  $$('.view').forEach(v => { if (v.id !== 'editView') v.classList.toggle('active', !on && v.id === 'historyView'); });
-  $$('.tab').forEach(x => x.classList.toggle('active', !on && x.dataset.view === 'history'));
-  window.scrollTo({ top: 0, behavior: 'instant' });
-}
 // Salir sin guardar es seguro: la sesión original nunca se tocó y lo de hoy
 // sigue esperando en CAPTURAR tal como lo dejaste.
 function exitEditing() {
   editingSession = null;
   $('#editList').innerHTML = '';
-  showEditView(false);
-  renderHistory();
+  navPopNow(); // vuelve a donde estabas: el día, la ficha o la lista
 }
 function saveEditing() {
   const {_draft, _unit, ...base} = editingSession;
@@ -2058,7 +2053,11 @@ function saveEditing() {
   const i = sessions.findIndex(x => x.id === entry.id);
   // Sin movimientos no queda un registro vacío: se entiende como borrarlo.
   if (!entry.exercises.length) { deleteEditing(); return; }
+  const was = sessions[i]?.date;
   if (i >= 0) sessions[i] = entry; else sessions.push(entry);
+  // Cambiaste la fecha desde el día abierto: el día pasa a la fecha nueva.
+  const o = nav.stack.at(-1);
+  if (o?.day && o.day === was && entry.date !== o.day) o.day = entry.date;
   save();
   exitEditing();
   updateDashboard();
@@ -2204,17 +2203,34 @@ const nav = { cur: {tab: 'session'}, stack: [] };
 let navSkipPop = 0;
 const moveName = k => { for (let i = sessions.length - 1; i >= 0; i--) { const e = sessions[i].exercises?.find(x => exKey(x.name) === k); if (e) return e.name.trim(); } return ''; };
 const navLabel = e => !e ? t('tabs.' + (nav.cur.tab === 'progress' ? 'progress' : 'history')) : e.mv ? (moveName(e.mv) || t('tabs.progress')) : e.day ? dateShort(e.day) : t('tabs.' + e.tab);
-function navGo(next) { nav.stack.push(nav.cur); nav.cur = next; history.pushState({nav: nav.stack.length}, ''); navShow(); }
+// state.nav = cuántas entradas nuestras hay debajo (la profundidad real de history,
+// que puede pasar al largo de la pila si se quitaron vistas que ya no existen).
+const navDepth = () => history.state?.nav || 0;
+// ¿La vista sigue existiendo? (borraste el día o el movimiento, o la edición se cerró)
+const navOk = e => e.edit ? !!editingSession && editingSession.id === e.edit : (!e.day || dayHas(e.day)) && (!e.mv || !!moveName(e.mv));
+function navGo(next) { nav.cur.y = scrollY; nav.stack.push(nav.cur); nav.cur = next; history.pushState({nav: navDepth() + 1}, ''); navShow(); }
 function navBack() { if (nav.stack.length) history.back(); else { nav.cur = {tab: nav.cur.tab}; navShow(); } }
+// Vuelve una vista sin esperar al popstate (lo usa salir de la edición).
+function navPopNow() { if (!nav.stack.length) { nav.cur = {tab: nav.cur.tab}; return navShow(); } nav.cur = nav.stack.pop(); navSkipPop++; history.back(); navShow(); }
+// Saca de la pila lo que ya no existe; si la vista abierta tampoco, muestra la primera válida.
+function navPrune() { nav.stack = nav.stack.filter(navOk); if (!navOk(nav.cur)) navShow(); }
 function navShow() {
+  while (!navOk(nav.cur) && nav.stack.length) nav.cur = nav.stack.pop();
+  if (!navOk(nav.cur)) nav.cur = {tab: nav.cur.tab};
   const c = nav.cur; progressKey = c.mv || null;
-  if (editingSession) return; // la edición sigue a la vista; al salir se repinta lo de debajo
-  showTab(c.tab);
-  if (c.tab === 'history') renderHistory(); else if (c.tab === 'progress') populateProgress(); else if (c.tab === 'records') renderPRs();
-  window.scrollTo({top: 0, behavior: 'instant'});
+  if (c.edit) {
+    $$('.view').forEach(v => v.classList.toggle('active', v.id === 'editView'));
+    $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === c.tab)); syncChrome();
+  } else {
+    showTab(c.tab);
+    if (c.tab === 'history') renderHistory(); else if (c.tab === 'progress') populateProgress(); else if (c.tab === 'records') renderPRs();
+  }
+  const h = c.edit ? $('#editTitle') : c.day ? $('#dayDetail .dd-title') : c.mv ? $('#progressDetail .pg-title') : $(`#${c.tab}View h2`);
+  if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
+  window.scrollTo({top: c.y || 0, behavior: 'instant'});
 }
 // Tocar una pestaña: la pila se vacía y sus entradas salen del historial.
-function navReset(tab) { if (nav.stack.length) { navSkipPop++; history.go(-nav.stack.length); } nav.stack = []; nav.cur = {tab}; progressKey = null; }
+function navReset(tab) { if (navDepth()) { navSkipPop++; history.go(-navDepth()); } nav.stack = []; nav.cur = {tab}; progressKey = null; }
 function showTab(view) {
   $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === view));
   $$('.view').forEach(v => v.classList.toggle('active', v.id === `${view}View`));
@@ -2224,10 +2240,18 @@ function openMove(k) { navGo({tab: 'progress', mv: k}); }
 const closeMove = () => navBack();
 // Al recargar con vistas apiladas, la app arranca limpia: se olvida esa entrada.
 if (history.state?.nav || history.state?.mv) history.replaceState(null, '');
-addEventListener('popstate', () => {
+addEventListener('popstate', async () => {
   if (navSkipPop) { navSkipPop--; return; }
-  if (!nav.stack.length) return;
+  // Pila vacía pero la entrada es nuestra (recarga, vistas quitadas): salta las
+  // sobrantes de una vez. Solo con state.nav, así nunca sale de la app.
+  if (!nav.stack.length) { if (navDepth()) { navSkipPop++; history.go(-navDepth()); } return; }
+  // «Atrás» con el editor abierto = cancelar; con cambios, pregunta y si dices que no, se queda.
+  if (nav.cur.edit && editingSession) {
+    if (editSnapshot() !== editBaseline && !(await showConfirm(t('session.discardEdit'), {danger: true, okText: t('session.discardEditOk')}))) { history.pushState({nav: navDepth() + 1}, ''); return; }
+    editingSession = null; $('#editList').innerHTML = '';
+  }
   nav.cur = nav.stack.pop(); navShow();
+  if (!nav.stack.length && navDepth()) { navSkipPop++; history.go(-navDepth()); }
 });
 // Lo que se toca sin ser <button>: Enter o espacio hacen lo mismo que el toque.
 const tapable = (el, fn) => { el.onclick = fn; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }; };
@@ -2262,7 +2286,8 @@ function renderMoveDetail(m) {
     <div class="pg-fig"><svg></svg></div>
     <div class="pg-meta"><small>${t('prog.nextGoal')}</small><b>${escapeHtml(g.t)}</b><small>${escapeHtml(g.why)}</small></div>
     <h3 class="pg-h">${t('prog.lastTimes')}</h3>
-    <table class="pg-tbl">${[...m.hist].reverse().slice(0, 6).map(h => `<tr class="tap" tabindex="0" role="link" data-day="${h.date}" aria-label="${escapeHtml(dayLong(h.date))}"><td>${dateShort(h.date)}${h === m.rec ? ' <span class="pg-star">★</span>' : ''}</td><td>${m.loaded ? `${nfW(h.top)} × ${h.reps.join('·')}` : t('prog.repsN', {n: h.reps.join('·')})}</td></tr>`).join('')}</table>`;
+    <table class="pg-tbl">${[...m.hist].reverse().slice(0, 6).map(h => { const fig = m.loaded ? `${nfW(h.top)} × ${h.reps.join('·')}` : t('prog.repsN', {n: h.reps.join('·')}), rec = isDayRecord(m.hist, h.date);
+      return `<tr class="tap" tabindex="0" role="link" data-day="${escapeHtml(h.date)}" aria-label="${escapeHtml(`${dayLong(h.date)}: ${fig}${rec ? ', ' + t('day.record') : ''}`)}"><td>${dateShort(h.date)}${rec ? ` <span class="pg-star" role="img" aria-label="${t('day.record')}">★</span>` : ''}</td><td>${fig}</td></tr>`; }).join('')}</table>`;
   root.querySelector('.pg-back').onclick = closeMove;
   $$('tr[data-day]', root).forEach(r => tapable(r, () => openDay(r.dataset.day)));
   drawStairs(m);

@@ -348,7 +348,9 @@ function run(frameWindow) {
       const sx = list => list.map(([weight, reps]) => ({ weight, reps }));
       equal(w.setDeltas(sx([[50,8],[50,8],[50,8]]), sx([[50,10],[50,8],[50,6]])), [{d:2},{d:0},{d:-6+4}], 'reps arriba, igual y abajo');
       equal(w.setDeltas(sx([[50,8],[50,8]]), sx([[55,6],[45,8]])), [{kg:'up'},{kg:'dn'}], 'más y menos peso');
-      equal(w.setDeltas(sx([[50,8]]), sx([[50,8],[50,8]])), [{d:0}, null], 'serie nueva sin pareja');
+      equal(w.setDeltas(sx([[50,8]]), sx([[50,8],[50,8]])), [null, {d:0}], 'se alinean desde el final: la de más al principio queda sin pareja');
+      equal(w.setDeltas(sx([[50,12]]), sx([[20,14],[50,12]])), [null, {d:0}], 'un calentamiento no corre la comparación');
+      equal(w.setDeltas(sx([[20,10],[50,8]]), sx([[50,9]])), [{d:1}], 'calentamiento la vez anterior: última con última');
       equal(w.setDeltas(sx([[50,0],[50,8]]), sx([[50,8],[50,null]])), [null, null], 'sin reps de un lado no compara');
       equal(w.setDeltas(null, sx([[50,8]])), [null], 'primera vez');
     });
@@ -359,6 +361,7 @@ function run(frameWindow) {
       equal(w.isDayRecord(h, '2026-01-15'), false, 'empata');
       equal(w.isDayRecord(h, '2026-01-22'), true, 'dos sesiones ese día: cuenta la mejor');
       equal(w.isDayRecord(h, '2026-02-01'), false, 'día sin ese movimiento');
+      equal(w.isDayRecord([...h, {date:'2026-03-01', v:112}], '2026-03-01'), false, 'empatar el mejor de todos tampoco: la ★ es un solo criterio');
     });
     test('movimientos del día agrupados por exKey', () => {
       const g = w.groupByKey([{name:'Press banca', sets:[{weight:50,reps:8}]}, {name:'press banca ', sets:[{weight:50,reps:6}]}, {name:'Remo', sets:[{weight:40,reps:10}]}]);

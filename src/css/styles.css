@@ -682,8 +682,6 @@ body.is-reordering .exercise-card:not(.is-dragging){filter:opacity(.5) saturate(
 .cd.s i{background:var(--hot)}.cd.c i{background:var(--cardio)}.cd.b i{background:conic-gradient(var(--hot) 0 50%,var(--cardio) 50%)}
 .cd.s,.cd.c,.cd.b{color:#0d0e12;font-weight:700;cursor:pointer}.cd span{position:relative}
 .cd.t{outline:2px solid var(--ink);outline-offset:-2px}.cd.o{opacity:0}
-.ds-sess{margin-top:10px}.ds-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.ds-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}.ds-row span:last-child{color:var(--muted);text-align:right}
 /* Progreso: lista de movimientos, ficha y récords (boceto «Progreso», «Ficha mix», «Récords mix») */
 .pg-sub{margin:6px 0 0;color:var(--muted);font-size:13px}
 .pg-h{margin:22px 0 10px;font:700 13px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -752,3 +750,4 @@ body.is-reordering .exercise-card:not(.is-dragging){filter:opacity(.5) saturate(
 .dd-nav{display:flex;justify-content:space-between;gap:8px;margin-top:14px}.dd-nav button{min-height:var(--tap);padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted);font-size:13px;cursor:pointer}.dd-nav button:disabled{visibility:hidden}
 .tap{cursor:pointer}.pg-tbl tr.tap td:last-child::after{content:'  ›';color:var(--muted)}.rc-row.tap,.rc-pod.tap{position:relative}.rc-row.tap::after{content:'›';position:absolute;right:6px;top:50%;transform:translateY(-50%);color:var(--muted)}.rc-row.tap{padding-right:20px}.rc-last.tap::before{content:'›';position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:22px}
 .tap:active,button.dd-ex:active{filter:brightness(1.25)}
+[tabindex="-1"]:focus{outline:none}
