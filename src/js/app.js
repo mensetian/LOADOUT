@@ -1751,17 +1751,19 @@ function renderPRs() {
   const recFmt=m=>m.loaded?`${nfW(m.rec.best.weight)} × ${m.rec.best.reps}`:t('prog.repsN',{n:m.rec.v});
   const wks=m=>Math.round((new Date(m.rec.date+'T12:00')-new Date(m.first.date+'T12:00'))/6048e5);
   const deck=all.filter(m=>m.hist.length>=3).slice(0,6);
-  const card=(m,i)=>`<article class="rc-card"><span class="rc-no">${t('rec.cardNo',{i:i+1,n:deck.length})}</span><h3>${escapeHtml(m.name)}</h3><div class="rc-w">${big(m)}<small>${unitOf(m)}</small></div>${m.loaded?`<div class="rc-x">× ${m.rec.best.reps} ${t('set.repsPlaceholder')}</div>`:''}
+  const card=(m,i)=>`<article class="rc-card tap" role="button" tabindex="0" data-mv="${escapeHtml(m.key)}"><span class="rc-no">${t('rec.cardNo',{i:i+1,n:deck.length})}</span><h3>${escapeHtml(m.name)}</h3><div class="rc-w">${big(m)}<small>${unitOf(m)}</small></div>${m.loaded?`<div class="rc-x">× ${m.rec.best.reps} ${t('set.repsPlaceholder')}</div>`:''}
     <p>${m.loaded?t('rec.from',{a:nfW(m.first.top),b:nfW(m.rec.best.weight)}):t('rec.from',{a:t('prog.repsN',{n:m.first.v}),b:t('prog.repsN',{n:m.rec.v})})}${wks(m)?' '+weeksText(wks(m)):''}${m.pct>0?` · <b class="au">+${m.pct}%</b>`:''}</p><p class="rc-d">${dateShort(m.rec.date)}</p>
     <div class="rc-fig">${sparkSvg(m.hist.map(h=>h.v),300,70,'var(--gold)',true)}</div></article>`;
   const lt=all.find(m=>m.hist.length>=2)||all[0];
   const pod=all.filter(m=>m.hist.length>=4&&m.loaded&&m.pct>0).sort((a,b)=>b.pct-a.pct).slice(0,3), order=[pod[1],pod[0],pod[2]];
-  const row=m=>`<div class="rc-row"><b>${escapeHtml(m.name)}</b><strong>${big(m)}<small> ${unitOf(m)}</small></strong><small>${m.loaded?`× ${m.rec.best.reps} ${t('set.repsPlaceholder')} · `:''}${dateShort(m.rec.date)}</small><small>${m.pct>0?'+'+m.pct+'%':''}</small></div>`;
+  const row=m=>`<div class="rc-row tap" role="button" tabindex="0" data-mv="${escapeHtml(m.key)}"><b>${escapeHtml(m.name)}</b><strong>${big(m)}<small> ${unitOf(m)}</small></strong><small>${m.loaded?`× ${m.rec.best.reps} ${t('set.repsPlaceholder')} · `:''}${dateShort(m.rec.date)}</small><small>${m.pct>0?'+'+m.pct+'%':''}</small></div>`;
   const grupo=(titulo,list)=>list.length?`<h3 class="pg-h">${titulo} · ${list.length}</h3>${list.map(row).join('')}`:'';
   root.innerHTML=(deck.length?`<div class="rc-deck">${deck.map(card).join('')}</div><div class="rc-dots">${deck.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</div><div class="rc-dnav"><button type="button" data-d="-1" aria-label="${t('rec.prev')}">‹</button><button type="button" data-d="1" aria-label="${t('rec.next')}">›</button></div>`:'')
-    +`<section class="rc-last"><small>★ ${t('rec.last')} · ${dateShort(lt.rec.date)}</small><b>${escapeHtml(recFmt(lt))}</b><span>${escapeHtml(lt.name)}${lt.pct>0?` · ${t('rec.sinceFirst',{n:lt.pct})}`:''}</span></section>`
-    +(pod.length?`<h3 class="pg-h">${t('rec.most')}</h3><div class="rc-podium">${order.map((m,i)=>m?`<div class="rc-pod p${[2,1,3][i]}"><em>${[2,1,3][i]}º</em><b>${escapeHtml(m.name)}</b><small>+${m.pct}%</small><small>${nfW(m.first.top)} → ${nfW(m.rec.best.weight)}</small></div>`:'<div></div>').join('')}</div>`:'')
+    +`<section class="rc-last tap" role="link" tabindex="0" data-day="${lt.rec.date}"><small>★ ${t('rec.last')} · ${dateShort(lt.rec.date)}</small><b>${escapeHtml(recFmt(lt))}</b><span>${escapeHtml(lt.name)}${lt.pct>0?` · ${t('rec.sinceFirst',{n:lt.pct})}`:''}</span></section>`
+    +(pod.length?`<h3 class="pg-h">${t('rec.most')}</h3><div class="rc-podium">${order.map((m,i)=>m?`<div class="rc-pod tap p${[2,1,3][i]}" role="button" tabindex="0" data-mv="${escapeHtml(m.key)}"><em>${[2,1,3][i]}º</em><b>${escapeHtml(m.name)}</b><small>+${m.pct}%</small><small>${nfW(m.first.top)} → ${nfW(m.rec.best.weight)}</small></div>`:'<div></div>').join('')}</div>`:'')
     +grupo(t('pr.loaded'),all.filter(m=>m.loaded))+grupo(t('pr.bodyweight'),all.filter(m=>!m.loaded));
+  $$('[data-mv]',root).forEach(el=>tapable(el,()=>openMove(el.dataset.mv)));
+  $$('.rc-last[data-day]',root).forEach(el=>tapable(el,()=>openDay(el.dataset.day)));
   const dk=root.querySelector('.rc-deck'); if(!dk) return;
   const dots=$$('.rc-dots i',root), cur=()=>Math.round(dk.scrollLeft/(dk.firstElementChild.offsetWidth+12));
   dk.onscroll=()=>{ const i=cur(); dots.forEach((d,j)=>d.classList.toggle('on',i===j)); };
@@ -1771,8 +1773,8 @@ function renderPRs() {
 // al abrir la pestaña se vuelven a pintar siempre (ver el click de .tab).
 const viewOn = v => $(`#${v}View`)?.classList.contains('active');
 function updateDashboard() {
-  // Con la hoja del día abierta, datos nuevos (sincronización) la dejarían vieja.
-  if ($('#daySheet')?.open) $('#daySheet').close();
+  // Si el día o la ficha abiertos se quedaron sin nada (p. ej. borraste la sesión), vuelve atrás.
+  if ((nav.cur.day && !dayHas(nav.cur.day)) || (nav.cur.mv && !moveName(nav.cur.mv))) navBack();
   renderStreak(); renderTrends(); if (viewOn('history')) renderHistory(); if (viewOn('progress')) populateProgress(); if (viewOn('records')) renderPRs(); renderCardio(); renderOnboarding(); window.renderConfig?.(); window.renderBackupStatus?.(); window.renderSnapshotStatus?.();
 }
 // El LOG agrupa por mes y muestra cada sesión plegada: con muchas sesiones, la
@@ -1788,6 +1790,8 @@ const monthLabel = key => new Intl.DateTimeFormat(dateLocale(),{month:'long',yea
 const openMonths = new Set();
 let monthsSeeded = false, historyWasFiltered = false;
 function renderHistory() {
+  const dayOn=!!nav.cur.day;
+  $('#historyView').classList.toggle('is-day',dayOn); if(dayOn) return renderDay();
   renderCalendar();
   const term=$('#historySearch').value.toLowerCase(), period=Number($('#historyPeriod').value);
   const inPeriod=dateKey=>{ if(!period) return true; const d=new Date(); d.setDate(d.getDate()-period); return new Date(dateKey+'T12:00')>=d; };
@@ -1891,21 +1895,78 @@ function renderCalendar() {
     if(det.open){ calYearsOpen.add(y); if(!body.innerHTML){ body.innerHTML=older[y].map(([a,b])=>monthBlock(a,b)).join(''); bind(body); } }
     else calYearsOpen.delete(y); });
 }
-// Hoja del día: lo que hiciste ese día; «Editar» abre la misma edición que el Log.
-function openDay(key) {
-  const ss=sessions.filter(s=>s.date===key), cs=cardio.filter(c=>c.date===key);
-  if(!ss.length&&!cs.length) return;
-  const dlg=$('#daySheet');
-  const strength=ss.map(s=>`<div class="ds-sess"><div class="ds-head"><b class="k">${escapeHtml(s.name||t('history.unnamed'))}</b><button type="button" class="secondary-button ds-edit" data-id="${s.id}">${t('history.edit')}</button></div>${s.exercises.map(e=>`<div class="ds-row"><span>${escapeHtml(e.name)}</span><span>${e.sets.map(x=>pairLabel(toDisplay(x.weight),x.reps)).join(' · ')}</span></div>`).join('')}</div>`).join('');
-  const card=cs.map(c=>`<div class="ds-row"><b class="g">${escapeHtml(c.activity||'')}</b><span>${c.minutes?t('cardio.minutes',{n:c.minutes}):''}${c.note?' · '+escapeHtml(c.note):''}</span></div>`).join('');
-  dlg.innerHTML=`<button type="button" class="ds-x" aria-label="${t('cal.close')}">×</button><h3 tabindex="-1" autofocus>${dateFmt(key)}</h3>${strength}${card}`;
-  dlg.querySelector('.ds-x').onclick=()=>dlg.close();
-  $$('.ds-edit',dlg).forEach(b=>b.onclick=()=>{ dlg.close(); editSession(b.dataset.id); });
-  // Solo fuera de la hoja: el relleno de la hoja también es el propio <dialog>.
-  dlg.onclick=e=>{ if(e.target!==dlg) return; const r=dlg.getBoundingClientRect();
-    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) dlg.close(); };
-  dlg.showModal();
+// --- El día por dentro: vista a pantalla completa dentro de Calendario ------
+// Serie por serie contra la vez anterior: cada serie de hoy contra la del mismo
+// número de esa vez. Más peso → 'up', menos → 'dn'; mismo peso → diferencia de
+// reps. Una serie sin reps (de cualquiera de los dos lados) no se compara.
+function setDeltas(prevSets, nowSets) {
+  return (nowSets || []).map((z, i) => {
+    const q = (prevSets || [])[i];
+    if (!q || !(z.reps > 0) || !(q.reps > 0)) return null;
+    const dw = (z.weight || 0) - (q.weight || 0);
+    if (Math.abs(dw) >= SAME_KG) return { kg: dw > 0 ? 'up' : 'dn' };
+    return { d: z.reps - q.reps };
+  });
 }
+// ¿Ese día fue récord? Supera ESTRICTAMENTE todo lo anterior (empatar no es
+// récord) y tiene que haber algo antes: la primera vez no cuenta.
+function isDayRecord(hist, date) {
+  const day = hist.filter(h => h.date === date), before = hist.filter(h => h.date < date);
+  if (!day.length || !before.length) return false;
+  return Math.max(...day.map(h => h.v)) > Math.max(...before.map(h => h.v));
+}
+// Los movimientos de una sesión juntados por exKey (mismo movimiento cargado dos veces = uno).
+function groupByKey(exercises) {
+  const out = new Map();
+  (exercises || []).forEach(e => { const k = exKey(e.name); if (!k || !e.sets?.length) return;
+    const g = out.get(k); if (g) g.sets = g.sets.concat(e.sets); else out.set(k, { key: k, name: e.name.trim(), sets: [...e.sets] }); });
+  return [...out.values()];
+}
+// La última vez antes de `date` que hiciste ese movimiento.
+function prevExercise(key, date) {
+  const prev = sessions.filter(s => s.date < date).sort((a,b) => b.date.localeCompare(a.date));
+  for (const s of prev) { const g = groupByKey(s.exercises).find(x => x.key === key); if (g) return { date: s.date, sets: g.sets }; }
+  return null;
+}
+const dayHas = k => sessions.some(s => s.date === k) || cardio.some(c => c.date === k);
+const dayLong = k => { const d = new Date(k+'T12:00');
+  return new Intl.DateTimeFormat(dateLocale(), {weekday:'long', day:'numeric', month:'long', ...(d.getFullYear() !== new Date().getFullYear() ? {year:'numeric'} : {})}).format(d).replace(/,/g, '').replace(/ de /g, ' '); };
+function renderDay() {
+  const root = $('#dayDetail'), k = nav.cur.day; if (!root || !k) return;
+  const ss = sessions.filter(s => s.date === k), cs = cardio.filter(c => c.date === k);
+  const days = [...new Set(trainedDates())].sort(), i = days.indexOf(k), pv = days[i-1], nx = days[i+1];
+  const mon = mondayKey(new Date(k+'T12:00')), from = streakStartMonday();
+  const wkNo = from && mon >= from ? Math.round((new Date(mon+'T12:00') - new Date(from+'T12:00')) / 6048e5) + 1 : 0;
+  const inWeek = days.filter(d => mondayKey(new Date(d+'T12:00')) === mon).length;
+  const groups = ss.map(s => groupByKey(s.exercises));
+  const E = groups.reduce((a,g) => a + g.length, 0), N = ss.reduce((a,s) => a + s.exercises.reduce((b,e) => b + e.sets.filter(x => x.reps > 0).length, 0), 0);
+  const V = ss.reduce((a,s) => a + sessionVolume(s), 0);
+  const stats = moveStats(), setTxt = x => x.weight ? `${nfN(x.weight)} × ${x.reps || 0}` : t('prog.repsN', {n: x.reps || 0});
+  const nameKey = s => (s.name || '').trim().toLowerCase();
+  const sessHead = s => { const p = nameKey(s) && sessions.filter(x => x.date < s.date && nameKey(x) === nameKey(s)).sort((a,b) => b.date.localeCompare(a.date))[0];
+    const dv = p && sessionVolume(p) ? Math.round((sessionVolume(s) - sessionVolume(p)) / sessionVolume(p) * 100) : null;
+    const name = s.name || t('history.unnamed');
+    return `<header><div><h3 class="k">${escapeHtml(name)}</h3><small>${dv == null ? countLabel('day.moves', groupByKey(s.exercises).length) : escapeHtml(t('day.vsSame', {p: (dv >= 0 ? '+' : '') + dv, name, d: dateShort(p.date)}))}</small></div><button type="button" class="secondary-button dd-edit" data-id="${escapeHtml(s.id)}">${t('history.edit')}</button></header>`; };
+  const exRow = g => { const p = prevExercise(g.key, k), m = stats.find(x => x.key === g.key), rec = m && isDayRecord(m.hist, k), ds = setDeltas(p?.sets, g.sets);
+    const now = g.sets.map((z, j) => { const x = ds[j];
+      return setTxt(z) + (!x ? '' : x.kg ? ` <em class="${x.kg}">${x.kg === 'up' ? '↑' : '↓'} ${unitLabel()}</em>` : x.d > 0 ? ` <em class="up">+${x.d}</em>` : x.d < 0 ? ` <em class="dn">${x.d}</em>` : ''); }).join('<br>');
+    const btn = m ? `button type="button" class="dd-ex" data-mv="${escapeHtml(g.key)}"` : 'div class="dd-ex"';
+    return `<${btn}><span class="t"><b>${rec ? `<span class="au" aria-label="${t('day.record')}">★</span> ` : ''}${escapeHtml(g.name)}</b>${m ? '<i aria-hidden="true">›</i>' : ''}</span>
+      <span class="ab"><span><small>${p ? t('day.prev', {d: dateShort(p.date)}) : t('day.firstTime')}</small>${p ? p.sets.map(setTxt).join('<br>') : '—'}</span><span class="now"><small>${t('day.this')}</small>${now}</span></span></${m ? 'button' : 'div'}>`; };
+  root.innerHTML = `<button type="button" class="pg-back" data-back>‹ ${escapeHtml(navLabel(nav.stack.at(-1)))}</button><h2 class="dd-title">${escapeHtml(dayLong(k))}</h2>
+    <div class="dd-chips">${wkNo ? `<span class="k">${t('day.streakWeek', {n: wkNo})}</span>` : ''}<span>${countLabel('day.inWeek', inWeek)}</span>${ss.length > 1 ? `<span>${t('day.sessions', {n: ss.length})}</span>` : ''}</div>
+    ${ss.length ? `<div class="dd-stats"><div><b>${E}</b><small>${t(E === 1 ? 'day.statMove1' : 'day.statMoves')}</small></div><div><b>${N}</b><small>${t(N === 1 ? 'day.statSet1' : 'day.statSets')}</small></div><div><b>${Math.round(toDisplay(V)).toLocaleString(dateLocale())}</b><small>${t('day.statLoad', {u: unitLabel()})}</small></div></div><p class="pg-sub">${t('day.hint')}</p>` : ''}
+    ${ss.map((s, j) => `<section class="dd-sess">${sessHead(s)}${groups[j].map(exRow).join('')}</section>`).join('')}
+    ${cs.length ? `<h3 class="pg-h">${t('cal.cardio')}</h3>${cs.map(c => `<div class="dd-ex dd-cardio"><span class="t"><b class="g">${escapeHtml(c.activity || '')}</b><button type="button" class="secondary-button dd-cedit" data-id="${escapeHtml(c.id)}">${t('history.edit')}</button></span><small>${c.minutes ? t('cardio.minutes', {n: c.minutes}) : ''}${c.note ? ' · ' + escapeHtml(c.note) : ''}</small></div>`).join('')}` : ''}
+    <div class="dd-nav"><button type="button" data-dnav="${pv || ''}"${pv ? ` aria-label="${t('day.prevDay')}: ${dateShort(pv)}"` : ' disabled'}>‹ ${pv ? dateShort(pv) : ''}</button><button type="button" data-dnav="${nx || ''}"${nx ? ` aria-label="${t('day.nextDay')}: ${dateShort(nx)}"` : ' disabled'}>${nx ? dateShort(nx) : ''} ›</button></div>`;
+  root.querySelector('[data-back]').onclick = navBack;
+  $$('.dd-edit', root).forEach(b => b.onclick = () => editSession(b.dataset.id));
+  $$('.dd-cedit', root).forEach(b => b.onclick = () => editCardio(b.dataset.id));
+  $$('button.dd-ex[data-mv]', root).forEach(b => b.onclick = () => openMove(b.dataset.mv));
+  // ‹ › cambia el día sin apilar: ‹ volver sigue llevando a donde estabas.
+  $$('.dd-nav button', root).forEach(b => b.onclick = () => { if (!b.dataset.dnav) return; nav.cur = {...nav.cur, day: b.dataset.dnav}; renderDay(); window.scrollTo({top: 0}); });
+}
+function openDay(key) { if (dayHas(key)) navGo({tab: 'history', day: key}); }
 // ¿Hay trabajo sin guardar en la sesión en curso? (cards con contenido y aún no guardada en el historial)
 function hasUnsavedSession() {
   if (sessions.some(s=>s.id===activeSession?.id)) return false; // ya guardada: editar no pierde nada nuevo
@@ -2136,17 +2197,40 @@ function sparkSvg(vals, w, h, col, stretch) {
   return `<svg viewBox="0 0 ${w} ${h}"${stretch?' preserveAspectRatio="none"':''} aria-hidden="true"><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>${stretch?'':`<circle cx="${l[0]}" cy="${l[1]}" r="3" fill="${col}"/>`}</svg>`;
 }
 let progressKey = null, offOpen = false;
-// La ficha abierta es una entrada del historial: el «atrás» del teléfono vuelve
-// a la lista en vez de salir de la app.
-function openMove(k) {
-  progressKey = k;
-  if (history.state?.mv) history.replaceState({mv: k}, ''); else history.pushState({mv: k}, '');
-  renderProgress(); window.scrollTo({top: 0});
+// Navegación con «‹ volver»: una pila de vistas (pestaña, día, ficha) y una
+// entrada de history por cada una, así el «atrás» del teléfono hace lo mismo
+// que ‹, incluso cruzando pestañas. Tocar una pestaña vacía la pila.
+const nav = { cur: {tab: 'session'}, stack: [] };
+let navSkipPop = 0;
+const moveName = k => { for (let i = sessions.length - 1; i >= 0; i--) { const e = sessions[i].exercises?.find(x => exKey(x.name) === k); if (e) return e.name.trim(); } return ''; };
+const navLabel = e => !e ? t('tabs.' + (nav.cur.tab === 'progress' ? 'progress' : 'history')) : e.mv ? (moveName(e.mv) || t('tabs.progress')) : e.day ? dateShort(e.day) : t('tabs.' + e.tab);
+function navGo(next) { nav.stack.push(nav.cur); nav.cur = next; history.pushState({nav: nav.stack.length}, ''); navShow(); }
+function navBack() { if (nav.stack.length) history.back(); else { nav.cur = {tab: nav.cur.tab}; navShow(); } }
+function navShow() {
+  const c = nav.cur; progressKey = c.mv || null;
+  if (editingSession) return; // la edición sigue a la vista; al salir se repinta lo de debajo
+  showTab(c.tab);
+  if (c.tab === 'history') renderHistory(); else if (c.tab === 'progress') populateProgress(); else if (c.tab === 'records') renderPRs();
+  window.scrollTo({top: 0, behavior: 'instant'});
 }
-function closeMove() { if (history.state?.mv) history.back(); else { progressKey = null; renderProgress(); } }
-// Al recargar con una ficha abierta, la app arranca en la lista: se olvida esa entrada.
-if (history.state?.mv) history.replaceState(null, '');
-addEventListener('popstate', () => { if (!progressKey) return; progressKey = null; if (viewOn('progress')) { renderProgress(); window.scrollTo({top: 0}); } });
+// Tocar una pestaña: la pila se vacía y sus entradas salen del historial.
+function navReset(tab) { if (nav.stack.length) { navSkipPop++; history.go(-nav.stack.length); } nav.stack = []; nav.cur = {tab}; progressKey = null; }
+function showTab(view) {
+  $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === view));
+  $$('.view').forEach(v => v.classList.toggle('active', v.id === `${view}View`));
+  syncChrome();
+}
+function openMove(k) { navGo({tab: 'progress', mv: k}); }
+const closeMove = () => navBack();
+// Al recargar con vistas apiladas, la app arranca limpia: se olvida esa entrada.
+if (history.state?.nav || history.state?.mv) history.replaceState(null, '');
+addEventListener('popstate', () => {
+  if (navSkipPop) { navSkipPop--; return; }
+  if (!nav.stack.length) return;
+  nav.cur = nav.stack.pop(); navShow();
+});
+// Lo que se toca sin ser <button>: Enter o espacio hacen lo mismo que el toque.
+const tapable = (el, fn) => { el.onclick = fn; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }; };
 function populateProgress() { renderGlobalStats(); renderProgress(); }
 function renderProgress() {
   const list = $('#progressList'), detail = $('#progressDetail'); if (!list) return;
@@ -2171,15 +2255,16 @@ function renderMoveDetail(m) {
   const wks = Math.round((new Date(l.date+'T12:00') - new Date(f.date+'T12:00')) / 6048e5);
   const lab = h => m.loaded ? `${nfW(h.top)}<small>× ${h.reps.join('·')}</small>` : t('prog.repsN', {n: h.v});
   const g = goalText(m.goal);
-  root.innerHTML = `<button type="button" class="pg-back">‹ ${t('tabs.progress')}</button><h2 class="pg-title">${escapeHtml(m.name)}</h2>
+  root.innerHTML = `<button type="button" class="pg-back">‹ ${escapeHtml(navLabel(nav.stack.at(-1)))}</button><h2 class="pg-title">${escapeHtml(m.name)}</h2>
     <div class="pg-vs"><div><small>${t('prog.firstTime')} · ${dateShort(f.date)}</small><b>${lab(f)}</b></div><span class="pg-ar">→</span><div class="now"><small>${t('prog.lastTime')} · ${dateShort(l.date)}</small><b>${lab(l)}</b></div></div>
     <div class="pg-pct">${m.pct >= 0 ? '+' : ''}${m.pct}%</div><p class="pg-sub">${t(m.loaded ? 'prog.pctLoaded' : 'prog.pctReps', {w: weeksText(wks)})}</p>
     <h3 class="pg-h">${t('prog.stairsTitle')}</h3><p class="pg-sub">${t(m.loaded ? 'prog.stairsSub' : 'prog.stairsSubReps')}</p>
     <div class="pg-fig"><svg></svg></div>
     <div class="pg-meta"><small>${t('prog.nextGoal')}</small><b>${escapeHtml(g.t)}</b><small>${escapeHtml(g.why)}</small></div>
     <h3 class="pg-h">${t('prog.lastTimes')}</h3>
-    <table class="pg-tbl">${[...m.hist].reverse().slice(0, 6).map(h => `<tr><td>${dateShort(h.date)}${h === m.rec ? ' <span class="pg-star">★</span>' : ''}</td><td>${m.loaded ? `${nfW(h.top)} × ${h.reps.join('·')}` : t('prog.repsN', {n: h.reps.join('·')})}</td></tr>`).join('')}</table>`;
+    <table class="pg-tbl">${[...m.hist].reverse().slice(0, 6).map(h => `<tr class="tap" tabindex="0" role="link" data-day="${h.date}" aria-label="${escapeHtml(dayLong(h.date))}"><td>${dateShort(h.date)}${h === m.rec ? ' <span class="pg-star">★</span>' : ''}</td><td>${m.loaded ? `${nfW(h.top)} × ${h.reps.join('·')}` : t('prog.repsN', {n: h.reps.join('·')})}</td></tr>`).join('')}</table>`;
   root.querySelector('.pg-back').onclick = closeMove;
+  $$('tr[data-day]', root).forEach(r => tapable(r, () => openDay(r.dataset.day)));
   drawStairs(m);
 }
 // Escalera del peso de trabajo: sube un escalón con cada aumento («+X») y bajo
@@ -2467,12 +2552,9 @@ $$('.tab').forEach(tab=>tab.onclick=async()=>{
     if(editSnapshot()!==editBaseline && !(await showConfirm(t('session.discardEdit'),{danger:true,okText:t('session.discardEditOk')}))) return;
     editingSession=null; $('#editList').innerHTML=''; $('#editView').classList.remove('active');
   }
-  $$('.tab').forEach(x=>x.classList.toggle('active',x===tab));
-  $$('.view').forEach(v=>v.classList.toggle('active',v.id===`${tab.dataset.view}View`));
+  navReset(tab.dataset.view); showTab(tab.dataset.view);
   window.scrollTo({top:0,behavior:'instant'});
-  syncChrome();
-  if(history.state?.mv) history.back(); // salir de la ficha por la barra también saca su entrada del historial
-  if(tab.dataset.view==='progress'){progressKey=null;populateProgress();}if(tab.dataset.view==='history')renderHistory();if(tab.dataset.view==='records')renderPRs();if(tab.dataset.view==='config')window.renderConfig?.();
+  if(tab.dataset.view==='progress')populateProgress();if(tab.dataset.view==='history')renderHistory();if(tab.dataset.view==='records')renderPRs();if(tab.dataset.view==='config')window.renderConfig?.();
 });
 $$('#historyModes button').forEach(b=>b.onclick=()=>{ calMode=b.dataset.mode; renderHistory(); }); $('#historySearch').oninput=renderHistory; $('#historyPeriod').onchange=renderHistory; $('#themeButton').onclick=()=>document.body.classList.toggle('dark');
 $('#exportData').onclick=()=>{const payload={app:'LOADOUT',version:1,exportedAt:new Date().toISOString(),sessions,templates,cardio,deleted:deletedIds};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`${t('export.filename')}-${todayKey()}.json`;link.click();URL.revokeObjectURL(link.href);window.markBackupDone?.();};
@@ -2506,7 +2588,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  homeLists, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  homeLists, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, beatenCount, setDeltas, isDayRecord, groupByKey, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },

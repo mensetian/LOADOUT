@@ -343,6 +343,28 @@ function run(frameWindow) {
       equal(progreso(tres(0, 8), tres(0, 7), { nombre: 'Dominadas', rango: '8-12' }), null, 'perder reps sigue sin contar');
     });
 
+    group('EL DÍA POR DENTRO');
+    test('serie por serie: reps con el mismo peso, flecha si cambia el peso, sin reps no compara', () => {
+      const sx = list => list.map(([weight, reps]) => ({ weight, reps }));
+      equal(w.setDeltas(sx([[50,8],[50,8],[50,8]]), sx([[50,10],[50,8],[50,6]])), [{d:2},{d:0},{d:-6+4}], 'reps arriba, igual y abajo');
+      equal(w.setDeltas(sx([[50,8],[50,8]]), sx([[55,6],[45,8]])), [{kg:'up'},{kg:'dn'}], 'más y menos peso');
+      equal(w.setDeltas(sx([[50,8]]), sx([[50,8],[50,8]])), [{d:0}, null], 'serie nueva sin pareja');
+      equal(w.setDeltas(sx([[50,0],[50,8]]), sx([[50,8],[50,null]])), [null, null], 'sin reps de un lado no compara');
+      equal(w.setDeltas(null, sx([[50,8]])), [null], 'primera vez');
+    });
+    test('récord del día: supera estrictamente lo anterior; empatar o la primera vez no es récord', () => {
+      const h = [{date:'2026-01-01', v:100}, {date:'2026-01-08', v:110}, {date:'2026-01-15', v:110}, {date:'2026-01-22', v:105}, {date:'2026-01-22', v:112}];
+      equal(w.isDayRecord(h, '2026-01-01'), false, 'primera vez');
+      equal(w.isDayRecord(h, '2026-01-08'), true, 'sube');
+      equal(w.isDayRecord(h, '2026-01-15'), false, 'empata');
+      equal(w.isDayRecord(h, '2026-01-22'), true, 'dos sesiones ese día: cuenta la mejor');
+      equal(w.isDayRecord(h, '2026-02-01'), false, 'día sin ese movimiento');
+    });
+    test('movimientos del día agrupados por exKey', () => {
+      const g = w.groupByKey([{name:'Press banca', sets:[{weight:50,reps:8}]}, {name:'press banca ', sets:[{weight:50,reps:6}]}, {name:'Remo', sets:[{weight:40,reps:10}]}]);
+      equal(g.map(x => [x.name, x.sets.length]), [['Press banca', 2], ['Remo', 1]]);
+    });
+
     group('HOY CONTRA LA ÚLTIMA VEZ');
     // compareSets(última vez, hoy, rango): series como [peso, reps].
     const sets = list => list.map(([weight, reps]) => ({ weight, reps }));
