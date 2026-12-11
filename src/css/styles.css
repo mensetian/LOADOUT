@@ -673,6 +673,7 @@ body.is-reordering .exercise-card:not(.is-dragging){filter:opacity(.5) saturate(
 .cal-sub{margin:8px 0 0;color:var(--muted);font-size:12px}
 .mblk{margin-top:22px}.mblk .mh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:2;padding:8px 0;background:var(--bg)}
 .mblk .mh>b{font-size:20px;text-transform:uppercase}.mblk .mh span{color:var(--muted);font-size:13px;text-align:right}.mblk .mh span b{font-size:13px}
+.mblk .mh>b small{font-size:13px;color:var(--muted)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:4px}
 .cal .h{color:var(--muted);font-size:11px;text-align:center;padding-bottom:4px}
 .cd{position:relative;aspect-ratio:1;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:transparent;font:14px var(--display);color:var(--muted)}

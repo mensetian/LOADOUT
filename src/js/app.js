@@ -1848,7 +1848,7 @@ function renderCalendar() {
     const y=d.getFullYear(), m=d.getMonth(), mk=`${y}-${String(m+1).padStart(2,'0')}`;
     const cells=calMonth(y,m,kindOf,from,today).map(c=>c?`<button type="button" class="cd${c.kind?' '+c.kind:''}${c.streak?' st':''}${c.first?' first':''}${c.today?' t':''}" data-day="${c.key}"${c.kind?'':' tabindex="-1"'} aria-label="${dateFmt(c.key)}"><i></i><span>${c.day}</span></button>`:'<span class="cd o"></span>').join('');
     const ms=sessions.filter(s=>s.date?.startsWith(mk)).length, mc=cardio.filter(c=>c.date?.startsWith(mk)).length, nd=all.filter(k=>k.startsWith(mk)).length;
-    out.push(`<section class="mblk"><div class="mh"><b>${escapeHtml(monthLabel(mk))}</b><span>${countLabel('cal.days',nd)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></div><div class="cal">${heads}${cells}</div></section>`);
+    out.push(`<section class="mblk"><div class="mh"><b>${escapeHtml(new Intl.DateTimeFormat(dateLocale(),{month:'long'}).format(new Date(mk+'-01T12:00')))}${y!==now.getFullYear()?` <small>${y}</small>`:''}</b><span>${countLabel('cal.days',nd)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></div><div class="cal">${heads}${cells}</div></section>`);
   }
   root.innerHTML=hero+legend+out.join('');
   $$('.cd[data-day]',root).forEach(b=>b.onclick=()=>openDay(b.dataset.day));
