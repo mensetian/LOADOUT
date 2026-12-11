@@ -653,3 +653,36 @@ body.is-reordering .exercise-card:not(.is-dragging){filter:opacity(.5) saturate(
 .rpe-dot.is-active{border-color:var(--hot);background:var(--hot);color:var(--on-hot)}
 .rpe-label{font:13px var(--display)}
 .cardio-actions .primary-button{flex:1 1 100%;width:100%}
+
+/* Calendario (pestaña antes «Log»): meses apilados, racha en naranja, hoja del día */
+#historyView:not(.is-list) .filter-row,#historyView:not(.is-list) #historyList{display:none}
+#historyView.is-list .cal-box{display:none}
+.seg-modes{display:flex;gap:4px;margin-bottom:16px;padding:4px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+.seg-modes button{flex:1;min-height:40px;border:0;border-radius:var(--radius-sm);background:none;color:var(--muted);font:700 12px var(--mono);cursor:pointer}
+.seg-modes button[aria-pressed="true"]{background:var(--hot);color:var(--on-hot)}
+.cal-hero{position:relative;overflow:hidden;padding:18px;border-radius:14px;background:radial-gradient(120% 90% at 100% 0,color-mix(in srgb,var(--hot) 33%,transparent),transparent 60%),var(--panel);border:1px solid color-mix(in srgb,var(--hot) 33%,transparent)}
+.cal-big{display:flex;align-items:center;gap:12px}
+.cal-big b{font:700 clamp(64px,22vw,92px)/.85 var(--display);letter-spacing:-.04em;color:var(--hot);text-shadow:0 0 30px color-mix(in srgb,var(--hot) 53%,transparent)}
+.cal-big span{font-weight:700;font-size:20px;line-height:1.05;text-transform:uppercase;max-width:7em}
+.cal-hero p{margin:10px 0 0;color:var(--muted);font-size:13px}
+.cal-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.cal-stats div{padding:10px;border-radius:10px;background:color-mix(in srgb,var(--bg) 67%,transparent)}.cal-stats b{display:block;font-size:20px}.cal-stats small{color:var(--muted);font-size:11px;line-height:1.2;display:block}
+.cal-box .k{color:var(--hot)}.cal-box .g,.day-sheet .g{color:var(--cardio)}.day-sheet .k{color:var(--hot)}
+.cal-legend{display:flex;gap:14px;margin:12px 0 0;color:var(--muted);font-size:12px}.cal-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.cal-legend i.s{background:var(--hot)}.cal-legend i.c{background:var(--cardio)}.cal-legend i.b{background:linear-gradient(135deg,var(--hot) 50%,var(--cardio) 50%)}
+.cal-sub{margin:8px 0 0;color:var(--muted);font-size:12px}
+.mblk{margin-top:22px}.mblk .mh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:2;padding:8px 0;background:var(--bg)}
+.mblk .mh>b{font-size:20px;text-transform:uppercase}.mblk .mh span{color:var(--muted);font-size:13px;text-align:right}.mblk .mh span b{font-size:13px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:4px}
+.cal .h{color:var(--muted);font-size:11px;text-align:center;padding-bottom:4px}
+.cd{position:relative;aspect-ratio:1;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:transparent;font:14px var(--display);color:var(--muted)}
+.cd.st{background:color-mix(in srgb,var(--hot) 8%,transparent)}.cd.st.first{box-shadow:inset 3px 0 0 var(--hot)}
+.cd i{position:absolute;inset:6px;border-radius:50%}
+.cd.s i{background:var(--hot)}.cd.c i{background:var(--cardio)}.cd.b i{background:conic-gradient(var(--hot) 0 50%,var(--cardio) 50%)}
+.cd.s,.cd.c,.cd.b{color:#0d0e12;font-weight:700;cursor:pointer}.cd span{position:relative}
+.cd.t{outline:2px solid var(--ink);outline-offset:-2px}.cd.o{opacity:0}
+.day-sheet{width:min(430px,100%);max-width:100%;max-height:70vh;margin:auto auto 0;padding:16px 16px 28px;border:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;background:var(--panel);color:var(--ink)}
+.day-sheet::backdrop{background:#0008}
+.day-sheet h3{margin:0 0 6px;text-transform:uppercase}.ds-x{float:right;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--muted);cursor:pointer}
+.ds-sess{margin-top:10px}.ds-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ds-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}.ds-row span:last-child{color:var(--muted);text-align:right}

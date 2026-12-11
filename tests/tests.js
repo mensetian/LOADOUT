@@ -832,6 +832,19 @@ function run(frameWindow) {
       const r = w.weeksFrom(['2026-12-07','2026-12-07','2026-12-08','2026-11-30'], 3, new Date('2026-12-09T12:00'));
       equal(JSON.stringify(r), JSON.stringify([{monday:'2026-11-23',count:0},{monday:'2026-11-30',count:1},{monday:'2026-12-07',count:2}]));
     });
+    test('calendario: el mes empieza en lunes y marca la racha desde su lunes hasta hoy', () => {
+      // Diciembre 2026 arranca martes: 1 hueco. Racha desde el lunes 30-nov, hoy 09-dic.
+      const kinds = {'2026-12-01':'s','2026-12-08':'c'};
+      const c = w.calMonth(2026, 11, k => kinds[k] || null, '2026-11-30', '2026-12-09');
+      equal(c.length, 1 + 31);
+      equal(c[0], null);
+      equal(c[1].key, '2026-12-01'); equal(c[1].kind, 's');
+      assert(c[1].streak && !c[1].first, 'martes 1 en racha, no es inicio de fila');
+      assert(c[7].first && c[7].key === '2026-12-07', 'lunes 7 abre la fila de racha');
+      assert(c[9].today && c[9].streak, 'hoy marcado y en racha');
+      assert(!c[10].streak, 'después de hoy no es racha');
+      assert(w.calMonth(2026, 11, () => null, null, '2026-12-09').every(x => !x || !x.streak), 'sin racha, nada naranja');
+    });
   } finally {
     w.setSessions(realSessions);
     w.setTemplates(realTemplates);

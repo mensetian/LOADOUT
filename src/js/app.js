@@ -1769,6 +1769,7 @@ const monthLabel = key => new Intl.DateTimeFormat(dateLocale(),{month:'long',yea
 const openMonths = new Set();
 let monthsSeeded = false, historyWasFiltered = false;
 function renderHistory() {
+  renderCalendar();
   const term=$('#historySearch').value.toLowerCase(), period=Number($('#historyPeriod').value);
   const inPeriod=dateKey=>{ if(!period) return true; const d=new Date(); d.setDate(d.getDate()-period); return new Date(dateKey+'T12:00')>=d; };
   let data=[...sessions].sort((a,b)=>b.date.localeCompare(a.date)).filter(s=>inPeriod(s.date));
@@ -1807,6 +1808,63 @@ function renderHistory() {
   historyWasFiltered=searching;
   $$('.edit-session').forEach(b=>b.onclick=()=>editSession(b.dataset.id));
   wireCardioHistory(root);
+}
+// --- Calendario: meses apilados del actual hacia atrás ---------------------
+// Lunes de la primera semana de la racha actual (null si no hay racha).
+function streakStartMonday(now=new Date()) {
+  const n=weekStreak(); if(!n) return null;
+  const d=new Date(now); d.setDate(d.getDate()-7*(n-1)); return mondayKey(d);
+}
+// Celdas de un mes (lunes primero, null = hueco). kindOf(key) → 's'|'c'|'b'|null.
+// Pura: la prueba la llama con datos inventados.
+function calMonth(y, m, kindOf, streakFrom, today) {
+  const first=new Date(y,m,1), pad=(first.getDay()+6)%7, len=new Date(y,m+1,0).getDate();
+  const mk=`${y}-${String(m+1).padStart(2,'0')}`, cells=[];
+  for(let i=0;i<pad;i++) cells.push(null);
+  for(let i=1;i<=len;i++){ const key=`${mk}-${String(i).padStart(2,'0')}`;
+    const st=!!streakFrom && mondayKey(new Date(key+'T12:00'))>=streakFrom && key<=today;
+    cells.push({key, day:i, kind:kindOf(key), streak:st, first:st && cells.length%7===0, today:key===today}); }
+  return cells;
+}
+let calMode='cal';
+function renderCalendar() {
+  const root=$('#calendarBox'); if(!root) return;
+  $$('#historyModes button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.mode===calMode)));
+  $('#historyView').classList.toggle('is-list', calMode==='list');
+  if(calMode!=='cal') return;
+  const lifted=new Set(sessions.map(s=>s.date).filter(Boolean)), moved=new Set(cardio.map(c=>c.date).filter(Boolean));
+  const kindOf=k=>lifted.has(k)&&moved.has(k)?'b':lifted.has(k)?'s':moved.has(k)?'c':null;
+  const all=[...new Set(trainedDates())].sort();
+  if(!all.length){ root.innerHTML=`<p class="no-data">${t('history.noData')}</p>`; return; }
+  const today=todayKey(), from=streakStartMonday(), streak=weekStreak();
+  const weeks=weeksFrom(all, Math.max(1, Math.round(daysAgo(mondayKey(new Date(all[0]+'T12:00')))/7)+1));
+  const perWeek=all.length/weeks.length, best=Math.max(...weeks.map(w=>w.count));
+  const nf1=n=>n.toLocaleString(dateLocale(),{maximumFractionDigits:1});
+  const hero=`<section class="cal-hero"><div class="cal-big"><b>${streak}</b><span>${t('cal.weeksInRow')}</span></div>${from?`<p>${t('cal.since',{d:dateFmt(from)})}</p>`:''}<div class="cal-stats"><div><b>${nf1(perWeek)}</b><small>${t('cal.perWeek')}</small></div><div><b><span class="k">${sessions.length}</span>·<span class="g">${cardio.length}</span></b><small>${t('cal.split')}</small></div><div><b>${best}</b><small>${t('cal.bestWeek')}</small></div></div></section>`;
+  const legend=`<p class="cal-legend"><span><i class="s"></i>${t('cal.strength')}</span><span><i class="c"></i>${t('cal.cardio')}</span><span><i class="b"></i>${t('cal.both')}</span></p><p class="cal-sub">${t('cal.hint')}</p>`;
+  const heads=t('week.days').split(' ').map(x=>`<span class="h">${x}</span>`).join('');
+  const out=[], f=new Date(all[0]+'T12:00'), stop=new Date(f.getFullYear(),f.getMonth(),1), now=new Date();
+  for(let d=new Date(now.getFullYear(),now.getMonth(),1); d>=stop; d.setMonth(d.getMonth()-1)){
+    const y=d.getFullYear(), m=d.getMonth(), mk=`${y}-${String(m+1).padStart(2,'0')}`;
+    const cells=calMonth(y,m,kindOf,from,today).map(c=>c?`<button type="button" class="cd${c.kind?' '+c.kind:''}${c.streak?' st':''}${c.first?' first':''}${c.today?' t':''}" data-day="${c.key}"${c.kind?'':' tabindex="-1"'} aria-label="${dateFmt(c.key)}"><i></i><span>${c.day}</span></button>`:'<span class="cd o"></span>').join('');
+    const ms=sessions.filter(s=>s.date?.startsWith(mk)).length, mc=cardio.filter(c=>c.date?.startsWith(mk)).length, nd=all.filter(k=>k.startsWith(mk)).length;
+    out.push(`<section class="mblk"><div class="mh"><b>${escapeHtml(monthLabel(mk))}</b><span>${countLabel('cal.days',nd)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></div><div class="cal">${heads}${cells}</div></section>`);
+  }
+  root.innerHTML=hero+legend+out.join('');
+  $$('.cd[data-day]',root).forEach(b=>b.onclick=()=>openDay(b.dataset.day));
+}
+// Hoja del día: lo que hiciste ese día; «Editar» abre la misma edición que el Log.
+function openDay(key) {
+  const ss=sessions.filter(s=>s.date===key), cs=cardio.filter(c=>c.date===key);
+  if(!ss.length&&!cs.length) return;
+  const dlg=$('#daySheet');
+  const strength=ss.map(s=>`<div class="ds-sess"><div class="ds-head"><b class="k">${escapeHtml(s.name||t('history.unnamed'))}</b><button type="button" class="secondary-button ds-edit" data-id="${s.id}">${t('history.edit')}</button></div>${s.exercises.map(e=>`<div class="ds-row"><span>${escapeHtml(e.name)}</span><span>${e.sets.map(x=>pairLabel(toDisplay(x.weight),x.reps)).join(' · ')}</span></div>`).join('')}</div>`).join('');
+  const card=cs.map(c=>`<div class="ds-row"><b class="g">${escapeHtml(c.activity||'')}</b><span>${c.minutes?t('cardio.minutes',{n:c.minutes}):''}${c.note?' · '+escapeHtml(c.note):''}</span></div>`).join('');
+  dlg.innerHTML=`<button type="button" class="ds-x" aria-label="${t('cal.close')}">×</button><h3>${dateFmt(key)}</h3>${strength}${card}`;
+  dlg.querySelector('.ds-x').onclick=()=>dlg.close();
+  $$('.ds-edit',dlg).forEach(b=>b.onclick=()=>{ dlg.close(); editSession(b.dataset.id); });
+  dlg.onclick=e=>{ if(e.target===dlg) dlg.close(); };
+  dlg.showModal();
 }
 // ¿Hay trabajo sin guardar en la sesión en curso? (cards con contenido y aún no guardada en el historial)
 function hasUnsavedSession() {
@@ -2270,7 +2328,7 @@ $$('.tab').forEach(tab=>tab.onclick=async()=>{
   syncChrome();
   if(tab.dataset.view==='progress')populateProgress();if(tab.dataset.view==='history')renderHistory();if(tab.dataset.view==='records')renderPRs();if(tab.dataset.view==='config')window.renderConfig?.();
 });
-$('#historySearch').oninput=renderHistory; $('#historyPeriod').onchange=renderHistory; $('#progressExercise').onchange=renderProgress; $('#themeButton').onclick=()=>document.body.classList.toggle('dark');
+$$('#historyModes button').forEach(b=>b.onclick=()=>{ calMode=b.dataset.mode; renderHistory(); }); $('#historySearch').oninput=renderHistory; $('#historyPeriod').onchange=renderHistory; $('#progressExercise').onchange=renderProgress; $('#themeButton').onclick=()=>document.body.classList.toggle('dark');
 $('#exportData').onclick=()=>{const payload={app:'LOADOUT',version:1,exportedAt:new Date().toISOString(),sessions,templates,cardio,deleted:deletedIds};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`${t('export.filename')}-${todayKey()}.json`;link.click();URL.revokeObjectURL(link.href);window.markBackupDone?.();};
 $('#importData').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{const payload=JSON.parse(await file.text());if(!Array.isArray(payload.sessions))throw new Error();if(!(await showConfirm(t('import.confirm',{n:payload.sessions.length}),{danger:true,okText:t('import.ok')})))return;window.snapshot?.(t('import.reason'));deletedIds=mergeDeleted(deletedIds,payload.deleted);saveDeleted();sessions=payload.sessions;if(Array.isArray(payload.templates)){templates=payload.templates;saveTemplates();}if(Array.isArray(payload.cardio)){cardio=payload.cardio;saveCardio();}save();clearDraft();activeSession=makeSession();renderActiveSession();updateDashboard();await showAlert(t('import.done'));}catch{await showAlert(t('import.invalid'));}finally{event.target.value='';}};
 // Recupera el borrador de la sesión en curso si se recargó/cerró sin finalizar.
@@ -2302,7 +2360,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  homeLists, weeksFrom, weeksHistory, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  homeLists, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, compareSets, beatenCount, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
   getTemplates: () => templates, setTemplates: v => { templates = v; },
