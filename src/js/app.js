@@ -205,7 +205,9 @@ function syncDraft(remote) {
   renderActiveSession();
   return true;
 }
-const dateFmt = d => new Intl.DateTimeFormat(dateLocale(), {day:'numeric', month:'short', year:'numeric'}).format(new Date(d+'T12:00'));
+// Un formateador por idioma: el calendario lo llama una vez por celda.
+const dateFmtCache = {};
+const dateFmt = d => (dateFmtCache[dateLocale()] ||= new Intl.DateTimeFormat(dateLocale(), {day:'numeric', month:'short', year:'numeric'})).format(new Date(d+'T12:00'));
 // Sin año: la referencia de la tarjeta es de hace días o semanas, nunca de otro año.
 // Con día de la semana: "MIÉ 23 SEPT". Es lo que se busca en la franja semanal.
 const dateWeekday = d => new Intl.DateTimeFormat(dateLocale(), {weekday:'short', day:'numeric', month:'short'})
@@ -569,9 +571,12 @@ function exKey(name) {
 // la primera que se guardó (ahora desempata la edición más reciente), y al
 // anotar un día pasado la referencia salía de un entrenamiento POSTERIOR a ese
 // día. La referencia es siempre lo anterior a la fecha que estás anotando.
-function refSessions() {
-  const upTo = activeSession?.date || todayKey();
-  return sessions.filter(s => s.id !== activeSession?.id && s.date <= upTo)
+// Con `upTo` (Progreso, Récords) se mira el historial guardado hasta ese día,
+// sin depender de la sesión que se está anotando en Capturar.
+function refSessions(upTo) {
+  const skip = upTo ? null : activeSession?.id;
+  upTo ||= activeSession?.date || todayKey();
+  return sessions.filter(s => s.id !== skip && s.date <= upTo)
     .sort((a,b) => b.date.localeCompare(a.date) || (b.updatedAt||'').localeCompare(a.updatedAt||''));
 }
 function lastSessionByRoutine(name) { const key=name.trim().toLowerCase(); if(!key) return null; return refSessions().find(s=>(s.name||'').trim().toLowerCase()===key)||null; }
@@ -612,7 +617,7 @@ function maxWeightFor(name) {
 // Devuelve la carga de trabajo (`w`, 0 si es sin carga) o null.
 const PROGRESS_MAX_GAP_DAYS = 21;
 // Días entre una sesión pasada y el día que estás anotando.
-const gapDays = date => Math.round((new Date((activeSession?.date || todayKey()) + 'T12:00') - new Date(date + 'T12:00')) / 86400000);
+const gapDays = (date, upTo) => Math.round((new Date((upTo || activeSession?.date || todayKey()) + 'T12:00') - new Date(date + 'T12:00')) / 86400000);
 // Rango de reps de la doble progresión (ajustes), guardado como "8-12". Se suman
 // reps hasta el máximo; ahí toca subir el peso, y con el peso nuevo el mínimo es
 // la meta. Sin rango (Auto) se usa la regla consolidada.
@@ -621,22 +626,22 @@ function repRange() {
   const m = /^(\d+)-(\d+)$/.exec(localStorage.getItem(REP_RANGE_KEY) || '');
   return m && +m[1] < +m[2] ? { min: +m[1], max: +m[2] } : null;
 }
-function progressionFor(name) {
+function progressionFor(name, upTo) {
   const key = exKey(name); if (!key) return null;
-  const hist = refSessions()
+  const hist = refSessions(upTo)
     .map(s => ({ date: s.date, e: s.exercises.find(e => exKey(e.name) === key && e.sets?.length) }))
     .filter(x => x.e).slice(0, 2);
   if (!hist.length) return null;
   const [last, before] = hist;
-  if (gapDays(last.date) > PROGRESS_MAX_GAP_DAYS) return null;
-  const top = e => Math.max(0, ...e.sets.map(x => x.weight || 0));
+  if (gapDays(last.date, upTo) > PROGRESS_MAX_GAP_DAYS) return null;
+  const top = e => Math.max(0, ...e.sets.filter(x => x.reps > 0).map(x => x.weight || 0));
   const w = top(last.e), goal = repRange()?.max || 0;
   const workAt = (e, kg) => e.sets.filter(x => (x.weight || 0) === kg).map(x => x.reps || 0);
   if (goal && w) {
     const now = workAt(last.e, w);
     if (!now.length || Math.min(...now) < goal) return null;
     if (before && now.length < workAt(before.e, top(before.e)).length) return null;
-    return { w, goal };
+    return { w, goal, reps: now };
   }
   if (!before || w !== top(before.e)) return null;
   const work = e => workAt(e, w);
@@ -644,7 +649,7 @@ function progressionFor(name) {
   if (!now.length || now.length < prev.length) return null;
   if (now.some((r, i) => r < (prev[i] ?? prev.at(-1)))) return null;
   if (!now[0] || Math.min(...now) < now[0] - 1) return null;
-  return { w };
+  return { w, reps: now };
 }
 // Todo lo que la tarjeta necesita saber del historial de un movimiento.
 const refFor = name => ({ last: getLastExercise(name), prog: progressionFor(name) });
@@ -1747,7 +1752,7 @@ function renderPRs() {
   const wks=m=>Math.round((new Date(m.rec.date+'T12:00')-new Date(m.first.date+'T12:00'))/6048e5);
   const deck=all.filter(m=>m.hist.length>=3).slice(0,6);
   const card=(m,i)=>`<article class="rc-card"><span class="rc-no">${t('rec.cardNo',{i:i+1,n:deck.length})}</span><h3>${escapeHtml(m.name)}</h3><div class="rc-w">${big(m)}<small>${unitOf(m)}</small></div>${m.loaded?`<div class="rc-x">× ${m.rec.best.reps} ${t('set.repsPlaceholder')}</div>`:''}
-    <p>${m.loaded?t('rec.from',{a:nfW(m.first.top),b:nfW(m.rec.best.weight)}):t('rec.from',{a:t('prog.repsN',{n:m.first.v}),b:t('prog.repsN',{n:m.rec.v})})}${wks(m)?' '+t('rec.inWeeks',{n:wks(m)}):''}${m.pct>0?` · <b class="au">+${m.pct}%</b>`:''}</p><p class="rc-d">${dateShort(m.rec.date)}</p>
+    <p>${m.loaded?t('rec.from',{a:nfW(m.first.top),b:nfW(m.rec.best.weight)}):t('rec.from',{a:t('prog.repsN',{n:m.first.v}),b:t('prog.repsN',{n:m.rec.v})})}${wks(m)?' '+weeksText(wks(m)):''}${m.pct>0?` · <b class="au">+${m.pct}%</b>`:''}</p><p class="rc-d">${dateShort(m.rec.date)}</p>
     <div class="rc-fig">${sparkSvg(m.hist.map(h=>h.v),300,70,'var(--gold)',true)}</div></article>`;
   const lt=all.find(m=>m.hist.length>=2)||all[0];
   const pod=all.filter(m=>m.hist.length>=4&&m.loaded&&m.pct>0).sort((a,b)=>b.pct-a.pct).slice(0,3), order=[pod[1],pod[0],pod[2]];
@@ -1762,8 +1767,13 @@ function renderPRs() {
   dk.onscroll=()=>{ const i=cur(); dots.forEach((d,j)=>d.classList.toggle('on',i===j)); };
   $$('.rc-dnav button',root).forEach(b=>b.onclick=()=>dk.scrollTo({left:Math.max(0,cur()+ +b.dataset.d)*(dk.firstElementChild.offsetWidth+12),behavior:'smooth'}));
 }
+// Calendario, Progreso y Récords solo se pintan si su pestaña está a la vista:
+// al abrir la pestaña se vuelven a pintar siempre (ver el click de .tab).
+const viewOn = v => $(`#${v}View`)?.classList.contains('active');
 function updateDashboard() {
-  renderStreak(); renderTrends(); renderHistory(); populateProgress(); renderPRs(); renderCardio(); renderOnboarding(); window.renderConfig?.(); window.renderBackupStatus?.(); window.renderSnapshotStatus?.();
+  // Con la hoja del día abierta, datos nuevos (sincronización) la dejarían vieja.
+  if ($('#daySheet')?.open) $('#daySheet').close();
+  renderStreak(); renderTrends(); if (viewOn('history')) renderHistory(); if (viewOn('progress')) populateProgress(); if (viewOn('records')) renderPRs(); renderCardio(); renderOnboarding(); window.renderConfig?.(); window.renderBackupStatus?.(); window.renderSnapshotStatus?.();
 }
 // El LOG agrupa por mes y muestra cada sesión plegada: con muchas sesiones, la
 // lista expandida se volvía un muro de texto imposible de recorrer.
@@ -1844,7 +1854,7 @@ function renderCalendar() {
   const lifted=new Set(sessions.map(s=>s.date).filter(Boolean)), moved=new Set(cardio.map(c=>c.date).filter(Boolean));
   const kindOf=k=>lifted.has(k)&&moved.has(k)?'b':lifted.has(k)?'s':moved.has(k)?'c':null;
   const all=[...new Set(trainedDates())].sort();
-  if(!all.length){ root.innerHTML=`<p class="no-data">${t('history.noData')}</p>`; return; }
+  if(!all.length){ root.innerHTML=`<p class="no-data">${t('cal.empty')}</p>`; return; }
   const today=todayKey(), from=streakStartMonday(), streak=weekStreak();
   const weeks=weeksFrom(all, Math.max(1, Math.round(daysAgo(mondayKey(new Date(all[0]+'T12:00')))/7)+1));
   const perWeek=all.length/weeks.length, best=Math.max(...weeks.map(w=>w.count));
@@ -1852,12 +1862,16 @@ function renderCalendar() {
   const hero=`<section class="cal-hero"><div class="cal-big"><b>${streak}</b><span>${t('cal.weeksInRow')}</span></div>${from?`<p>${t('cal.since',{d:dateFmt(from)})}</p>`:''}<div class="cal-stats"><div><b>${nf1(perWeek)}</b><small>${t('cal.perWeek')}</small></div><div><b><span class="k">${sessions.length}</span>·<span class="g">${cardio.length}</span></b><small>${t('cal.split')}</small></div><div><b>${best}</b><small>${t('cal.bestWeek')}</small></div></div></section>`;
   const legend=`<p class="cal-legend"><span><i class="s"></i>${t('cal.strength')}</span><span><i class="c"></i>${t('cal.cardio')}</span><span><i class="b"></i>${t('cal.both')}</span></p><p class="cal-sub">${t('cal.hint')}</p>`;
   const heads=t('week.days').split(' ').map(x=>`<span class="h">${x}</span>`).join('');
+  const monthFmt=new Intl.DateTimeFormat(dateLocale(),{month:'long'}), dayFmt=new Intl.DateTimeFormat(dateLocale(),{day:'numeric',month:'long'});
+  const kindLabel={s:t('cal.strength'),c:t('cal.cardio'),b:t('cal.strength')+' + '+t('cal.cardio')};
   const out=[], f=new Date(all[0]+'T12:00'), stop=new Date(f.getFullYear(),f.getMonth(),1), now=new Date();
   for(let d=new Date(now.getFullYear(),now.getMonth(),1); d>=stop; d.setMonth(d.getMonth()-1)){
     const y=d.getFullYear(), m=d.getMonth(), mk=`${y}-${String(m+1).padStart(2,'0')}`;
-    const cells=calMonth(y,m,kindOf,from,today).map(c=>c?`<button type="button" class="cd${c.kind?' '+c.kind:''}${c.streak?' st':''}${c.first?' first':''}${c.today?' t':''}" data-day="${c.key}"${c.kind?'':' tabindex="-1"'} aria-label="${dateFmt(c.key)}"><i></i><span>${c.day}</span></button>`:'<span class="cd o"></span>').join('');
+    const cells=calMonth(y,m,kindOf,from,today).map(c=>{ if(!c) return '<span class="cd o"></span>';
+      const cls=`cd${c.kind?' '+c.kind:''}${c.streak?' st':''}${c.first?' first':''}${c.today?' t':''}`;
+      return c.kind?`<button type="button" class="${cls}" data-day="${c.key}" aria-label="${dayFmt.format(new Date(c.key+'T12:00'))}: ${kindLabel[c.kind]}"><i></i><span>${c.day}</span></button>`:`<span class="${cls}"><i></i><span>${c.day}</span></span>`; }).join('');
     const ms=sessions.filter(s=>s.date?.startsWith(mk)).length, mc=cardio.filter(c=>c.date?.startsWith(mk)).length, nd=all.filter(k=>k.startsWith(mk)).length;
-    out.push(`<section class="mblk"><div class="mh"><b>${escapeHtml(new Intl.DateTimeFormat(dateLocale(),{month:'long'}).format(new Date(mk+'-01T12:00')))}${y!==now.getFullYear()?` <small>${y}</small>`:''}</b><span>${countLabel('cal.days',nd)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></div><div class="cal">${heads}${cells}</div></section>`);
+    out.push(`<section class="mblk"><div class="mh"><b>${escapeHtml(monthFmt.format(new Date(mk+'-01T12:00')))}${y!==now.getFullYear()?` <small>${y}</small>`:''}</b><span>${countLabel('cal.days',nd)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></div><div class="cal">${heads}${cells}</div></section>`);
   }
   root.innerHTML=hero+legend+out.join('');
   $$('.cd[data-day]',root).forEach(b=>b.onclick=()=>openDay(b.dataset.day));
@@ -1869,10 +1883,12 @@ function openDay(key) {
   const dlg=$('#daySheet');
   const strength=ss.map(s=>`<div class="ds-sess"><div class="ds-head"><b class="k">${escapeHtml(s.name||t('history.unnamed'))}</b><button type="button" class="secondary-button ds-edit" data-id="${s.id}">${t('history.edit')}</button></div>${s.exercises.map(e=>`<div class="ds-row"><span>${escapeHtml(e.name)}</span><span>${e.sets.map(x=>pairLabel(toDisplay(x.weight),x.reps)).join(' · ')}</span></div>`).join('')}</div>`).join('');
   const card=cs.map(c=>`<div class="ds-row"><b class="g">${escapeHtml(c.activity||'')}</b><span>${c.minutes?t('cardio.minutes',{n:c.minutes}):''}${c.note?' · '+escapeHtml(c.note):''}</span></div>`).join('');
-  dlg.innerHTML=`<button type="button" class="ds-x" aria-label="${t('cal.close')}">×</button><h3>${dateFmt(key)}</h3>${strength}${card}`;
+  dlg.innerHTML=`<button type="button" class="ds-x" aria-label="${t('cal.close')}">×</button><h3 tabindex="-1" autofocus>${dateFmt(key)}</h3>${strength}${card}`;
   dlg.querySelector('.ds-x').onclick=()=>dlg.close();
   $$('.ds-edit',dlg).forEach(b=>b.onclick=()=>{ dlg.close(); editSession(b.dataset.id); });
-  dlg.onclick=e=>{ if(e.target===dlg) dlg.close(); };
+  // Solo fuera de la hoja: el relleno de la hoja también es el propio <dialog>.
+  dlg.onclick=e=>{ if(e.target!==dlg) return; const r=dlg.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) dlg.close(); };
   dlg.showModal();
 }
 // ¿Hay trabajo sin guardar en la sesión en curso? (cards con contenido y aún no guardada en el historial)
@@ -2050,9 +2066,11 @@ function moveStats(today = todayKey()) {
     const key = exKey(e.name); if (!key || !e.sets?.length) return;
     let m = moves.get(key); if (!m) moves.set(key, m = { key, name: e.name.trim(), hist: [] });
     m.name = e.name.trim();
-    const top = Math.max(0, ...e.sets.map(x => x.weight || 0)), loaded = top > 0;
+    // Solo series hechas: una con peso y sin reps no es carga de trabajo ni marca.
+    const done = e.sets.filter(x => x.reps > 0); if (!done.length) return;
+    const top = Math.max(0, ...done.map(x => x.weight || 0)), loaded = top > 0;
     const score = x => loaded ? e1rm(x) : (x.reps || 0);
-    const best = e.sets.reduce((b,x) => score(x) > (b ? score(b) : -1) ? x : b, null);
+    const best = done.reduce((b,x) => score(x) > (b ? score(b) : -1) ? x : b, null);
     m.hist.push({ date: s.date, top, loaded, best, v: best ? score(best) : 0,
       reps: e.sets.filter(x => (x.weight || 0) === top && x.reps > 0).map(x => x.reps) });
   }));
@@ -2063,7 +2081,7 @@ function moveStats(today = todayKey()) {
     const vals = h.map(x => x.v), bi = vals.lastIndexOf(Math.max(...vals)), rec = h[bi], first = h[0], last = h.at(-1);
     const since = h.length - 1 - bi;
     const pct = first.v > 0 ? Math.round((rec.v - first.v) / first.v * 100) : 0;
-    const prog = loaded ? progressionFor(m.name) : null;
+    const prog = loaded ? progressionFor(m.name, today) : null;
     let st;
     if (ago(last.date) > MOVE_OFF_DAYS) st = { k: 'off', weeks: Math.round(ago(last.date) / 7) };
     else if (prog) st = { k: 'up' };
@@ -2075,11 +2093,13 @@ function moveStats(today = todayKey()) {
     // que tu mejor serie de la última vez.
     let goal;
     if (!loaded) { const r = Math.max(...last.reps, 0); goal = { k: 'reps', reps: r + 1, best: r }; }
-    else if (prog) goal = { k: 'up', w: last.top, reps: last.reps, range: prog.goal || 0 };
+    else if (prog) goal = { k: 'up', w: prog.w, reps: prog.reps, range: prog.goal || 0 };
     else { const lo = last.reps.indexOf(Math.min(...last.reps)); goal = { k: 'rep', w: last.top, reps: last.reps.map((r,i) => i === lo ? r + 1 : r), from: last.reps }; }
     return { key: m.key, name: m.name, loaded, hist: h, rec, first, last, pct, st, goal };
   }).filter(Boolean);
 }
+// «en 3 semanas», «en 1 semana», «esta semana».
+const weeksText = n => n > 0 ? countLabel('rec.inWeeks', n) : t('rec.thisWeek');
 const nfW = kg => `${Number(toDisplay(kg)).toLocaleString(dateLocale(), {maximumFractionDigits:1})} ${unitLabel()}`;
 const nfN = kg => Number(toDisplay(kg)).toLocaleString(dateLocale(), {maximumFractionDigits:1});
 const moveLabel = m => m.loaded ? `${nfW(m.first.top)} → ${nfW(m.last.top)}` : t('prog.repsRange', {a: m.first.v, b: m.last.v});
@@ -2109,7 +2129,7 @@ function renderProgress() {
   $('#progressView').classList.toggle('is-detail', !!open);
   if (open) return renderMoveDetail(open);
   const many = all.filter(m => m.hist.length >= 2).sort((a,b) => b.hist.length - a.hist.length);
-  if (!many.length) { list.innerHTML = `<p class="no-data">${t('progress.noData')}</p>`; return; }
+  if (!many.length) { list.innerHTML = `<p class="no-data">${t('prog.empty')}</p>`; return; }
   const col = k => k === 'flat' ? 'var(--red)' : k === 'off' ? 'var(--muted)' : 'var(--hot)';
   list.innerHTML = ['up','pr','ok','flat','off'].map(k => {
     const l = many.filter(m => m.st.k === k); if (!l.length) return '';
@@ -2124,7 +2144,7 @@ function renderMoveDetail(m) {
   const g = goalText(m.goal);
   root.innerHTML = `<button type="button" class="pg-back">‹ ${t('tabs.progress')}</button><h2 class="pg-title">${escapeHtml(m.name)}</h2>
     <div class="pg-vs"><div><small>${t('prog.firstTime')} · ${dateShort(f.date)}</small><b>${lab(f)}</b></div><span class="pg-ar">→</span><div class="now"><small>${t('prog.lastTime')} · ${dateShort(l.date)}</small><b>${lab(l)}</b></div></div>
-    <div class="pg-pct">${m.pct >= 0 ? '+' : ''}${m.pct}%</div><p class="pg-sub">${t(m.loaded ? 'prog.pctLoaded' : 'prog.pctReps', {n: wks})}</p>
+    <div class="pg-pct">${m.pct >= 0 ? '+' : ''}${m.pct}%</div><p class="pg-sub">${t(m.loaded ? 'prog.pctLoaded' : 'prog.pctReps', {w: weeksText(wks)})}</p>
     <h3 class="pg-h">${t('prog.stairsTitle')}</h3><p class="pg-sub">${t(m.loaded ? 'prog.stairsSub' : 'prog.stairsSubReps')}</p>
     <div class="pg-fig"><svg></svg></div>
     <div class="pg-meta"><small>${t('prog.nextGoal')}</small><b>${escapeHtml(g.t)}</b><small>${escapeHtml(g.why)}</small></div>
@@ -2136,21 +2156,38 @@ function renderMoveDetail(m) {
 // Escalera del peso de trabajo: sube un escalón con cada aumento («+X») y bajo
 // cada meseta, las reps de la primera serie al empezar y al terminar ese peso.
 function drawStairs(m) {
-  const box = $('#progressDetail .pg-fig svg'); if (!box || !box.clientWidth) return;
+  const box = $('#progressDetail .pg-fig svg'); stairsMove = m; if (!box || !box.clientWidth) return; stairsW = box.clientWidth;
   const h = m.hist, W = box.clientWidth, H = box.clientHeight, pad = 30;
   const vals = h.map(z => m.loaded ? z.top : z.v), mx = Math.max(...vals), mn = Math.min(...vals) * 0.92;
   const x = i => pad + i * (W - pad - 12) / Math.max(1, h.length - 1), y = v => H - 18 - (v - mn) / (mx - mn || 1) * (H - 44);
   const num = v => m.loaded ? nfN(v) : String(v);
   let d = `M${x(0)},${y(vals[0])}`; vals.forEach((v,i) => { if (i) d += ` H${x(i)} V${y(v)}`; });
-  let lbl = ''; vals.forEach((v,i) => { if (i && v > vals[i-1]) lbl += `<text x="${x(i)}" y="${y(v)-9}" fill="var(--hot)" font-size="11" font-weight="700" text-anchor="middle">+${num(v - vals[i-1])}</text>`; });
-  let plat = '';
+  // Etiquetas sin pisarse: a menos de GAP px de otra de su fila se omite. Se
+  // eligen primero la más reciente y después las subidas más grandes; y nunca
+  // encima de un punto de la línea.
+  const GAP = 26, pts = vals.map((v,i) => [x(i), y(v)]);
+  const onDot = (cx, cy) => pts.some(([px, py]) => Math.abs(px - cx) < 9 && cy - 9 < py && py < cy + 4);
+  const pick = cands => { const kept = [];
+    cands.forEach(c => { if (!onDot(c.x, c.y) && kept.every(k => Math.abs(k.x - c.x) >= GAP)) kept.push(c); });
+    return kept.map(c => c.html).join(''); };
+  const ups = []; vals.forEach((v,i) => { if (i && v > vals[i-1]) ups.push({ i, d: v - vals[i-1], x: x(i), y: y(v)-9,
+    html: `<text x="${x(i)}" y="${y(v)-9}" fill="var(--hot)" font-size="11" font-weight="700" text-anchor="middle">+${num(v - vals[i-1])}</text>` }); });
+  const last = ups.at(-1), lbl = pick(last ? [last, ...ups.slice(0, -1).sort((a,b) => b.d - a.d)] : []);
+  const pl = [];
   if (m.loaded) { let i = 0; while (i < h.length) { let j = i; while (j + 1 < h.length && vals[j+1] === vals[i]) j++;
-    const a = h[i].reps[0], b = h[j].reps[0]; plat += `<text x="${(x(i)+x(j))/2}" y="${y(vals[i])+17}" fill="var(--ink)" font-size="11" text-anchor="middle" opacity=".8">${a === b || j === i ? a : a + '→' + b}</text>`; i = j + 1; } }
+    const a = h[i].reps[0], b = h[j].reps[0], cx = (x(i)+x(j))/2, cy = y(vals[i])+17;
+    pl.push({ x: cx, y: cy, n: j - i, html: `<text x="${cx}" y="${cy}" fill="var(--ink)" font-size="11" text-anchor="middle" opacity=".8">${a === b || j === i ? a : a + '→' + b}</text>` }); i = j + 1; } }
+  const plat = pick([...pl].reverse());
   box.innerHTML = `${plat}<line x1="${pad}" x2="${W}" y1="${H-18}" y2="${H-18}" stroke="var(--line)"/><text x="0" y="${y(mx)+4}" fill="var(--muted)" font-size="11">${num(mx)}</text><text x="0" y="${y(vals[0])+4}" fill="var(--muted)" font-size="11">${num(vals[0])}</text>
     <path d="${d} H${W-4}" fill="none" stroke="var(--hot)" stroke-width="3" stroke-linejoin="round"/>${vals.map((v,i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${h[i] === m.rec ? 5 : 3}" fill="${h[i] === m.rec ? 'var(--gold)' : 'var(--hot)'}"/>`).join('')}${lbl}
     <text x="${pad}" y="${H-3}" fill="var(--muted)" font-size="11">${dateShort(h[0].date)}</text><text x="${W-4}" y="${H-3}" fill="var(--muted)" font-size="11" text-anchor="end">${dateShort(h.at(-1).date)}</text>`;
 }
-addEventListener('resize', () => { if (progressKey && $('#progressView')?.classList.contains('active')) renderProgress(); });
+// Al girar o cambiar el ancho solo se redibuja la escalera, sin recalcular nada.
+let stairsW = 0, stairsT = 0, stairsMove = null;
+addEventListener('resize', () => { clearTimeout(stairsT); stairsT = setTimeout(() => {
+  const box = $('#progressDetail .pg-fig svg'); if (!progressKey || !viewOn('progress') || !box || box.clientWidth === stairsW) return;
+  if (stairsMove?.key === progressKey) drawStairs(stairsMove);
+}, 150); });
 // --- Temporizador de descanso ---
 let restInterval=null, restTimeout=null, restTick=null, restEnds=0, restTotal=0, restDuration=Number(localStorage.getItem('loadout-rest-default'))||90;
 function fmtRest(s){s=Math.max(0,s);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}

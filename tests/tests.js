@@ -854,6 +854,24 @@ function run(frameWindow) {
       equal(m.curl.goal.k, 'rep'); equal(m.curl.goal.reps.join(), '11');
       equal(m.curl.pct, 20);
     });
+    test('progreso: una serie con peso y sin reps no cuenta, y el estado no depende de la fecha de Capturar', () => {
+      const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
+      const S = (id, n, ex) => ({ id, date: d(n), name: 'T', exercises: ex.map(([name, sets]) => ({ name, sets: sets.map(([weight, reps]) => ({ weight, reps })) })) });
+      w.setSessions([
+        S('a', 12, [['Press banca', [[60,10],[60,10]]], ['Remo', [[50,8]]]]),
+        S('b', 5, [['Press banca', [[60,10],[60,10],[70,null]]], ['Remo', [[50,9]]]]),
+      ]);
+      const pb = w.moveStats().find(x => x.key === 'press banca');
+      equal(pb.last.top, 60, 'la serie de 70 sin reps no es carga');
+      equal(pb.rec.best.reps, 10);
+      equal(pb.goal.k, 'up'); equal(pb.goal.w, 60); equal(pb.goal.reps.join(), '10,10');
+      const act = w.getActive(), old = act?.date;
+      const estados = () => w.moveStats().map(x => x.key + ':' + x.st.k + ':' + x.goal.k).join();
+      if (act) act.date = d(0); const hoy = estados();
+      if (act) act.date = d(20); const atras = estados();
+      if (act) act.date = old;
+      equal(atras, hoy);
+    });
     test('calendario: el mes empieza en lunes y marca la racha desde su lunes hasta hoy', () => {
       // Diciembre 2026 arranca martes: 1 hueco. Racha desde el lunes 30-nov, hoy 09-dic.
       const kinds = {'2026-12-01':'s','2026-12-08':'c'};
