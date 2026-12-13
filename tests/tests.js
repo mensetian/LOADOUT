@@ -337,6 +337,21 @@ function run(frameWindow) {
       equal(progreso(tres(60, 12), tres(60, 12), { rango: '8-12', fechas: ['2026-08-20', '2026-08-25'] }), null, 'tras un parón, repetir');
     });
 
+    test('con rango de reps: estancado dos sesiones iguales, propone subir igual', () => {
+      const p = progreso(tres(66, 10), tres(66, 10), { rango: '8-12' });
+      equal(p && p.w, 66, '10·10·10 dos veces con la misma carga: toca subir');
+      equal(p && p.stall, true, 'dice que es por estancado, no por llegar a 12');
+      const q = progreso([[54, 11], [54, 10], [54, 10]], [[54, 10], [54, 10], [54, 11]], { rango: '8-12' });
+      equal(q && q.stall, true, 'mismas reps en total, en otro orden, también es estancado');
+      equal(progreso([[54, 11], [54, 10], [54, 10]], [[54, 12], [54, 10], [54, 10]], { rango: '8-12' }), null, 'sumó una rep: sigue en camino');
+      equal(progreso(tres(66, 10), [[66, 10], [66, 10], [66, 9]], { rango: '8-12' }), null, 'perdió una rep: no se propone subir');
+      equal(progreso(tres(66, 10), [[66, 10], [66, 10]], { rango: '8-12' }), null, 'menos series no cuenta');
+      equal(progreso(tres(59, 10), tres(66, 10), { rango: '8-12' }), null, 'recién subida: primero se suma');
+      equal(progreso(tres(66, 10), tres(66, 10), { rango: '8-12', fechas: ['2026-08-20', '2026-08-25'] }), null, 'tras un parón, repetir');
+      const r = progreso([[40, 12], [66, 10], [66, 10]], [[40, 12], [66, 10], [66, 10]], { rango: '8-12' });
+      equal(r && r.w, 66, 'el calentamiento no cuenta');
+    });
+
     test('con rango de reps, sin carga sigue la regla de siempre', () => {
       const p = progreso(tres(0, 8), tres(0, 8), { nombre: 'Dominadas', rango: '8-12' });
       equal(p && p.w, 0, 'consolidado en 8, como antes: la meta no aplica');

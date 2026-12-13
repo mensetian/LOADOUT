@@ -608,7 +608,8 @@ function maxWeightFor(name) {
 // sensato es repetir, no subir.
 // Con un rango de reps en ajustes (8–12, por ejemplo) la regla es otra, la de
 // quien entrena por rango: basta UNA sesión en la que todas las series de
-// trabajo llegaron al máximo, sin hacer menos series que la vez anterior. Sin
+// trabajo llegaron al máximo, sin hacer menos series que la vez anterior, o
+// dos sesiones seguidas iguales con la misma carga (estancado: `stall`). Sin
 // rango, "consolidado" se adivina como arriba, y entonces 5·5·5 repetido
 // también pedía subir. Sin carga sigue la regla de siempre: llegar al máximo
 // en dominadas no dice nada de sumar reps.
@@ -639,7 +640,17 @@ function progressionFor(name, upTo) {
   const workAt = (e, kg) => e.sets.filter(x => (x.weight || 0) === kg).map(x => x.reps || 0);
   if (goal && w) {
     const now = workAt(last.e, w);
-    if (!now.length || Math.min(...now) < goal) return null;
+    if (!now.length) return null;
+    if (Math.min(...now) < goal) {
+      // Estancado: dos sesiones seguidas con la misma carga y sin sumar ni una
+      // rep (todas al fallo, dentro del rango). Esperar al máximo ahí deja
+      // semanas en 10·10·10; en el historial real, subir igual dejaba en 9–12,
+      // no por debajo del mínimo. Bajo el mínimo (5·5·5) no se propone subir.
+      if (!before || top(before.e) !== w || Math.min(...now) < repRange().min) return null;
+      const prev = workAt(before.e, w), n = prev.length, sum = a => a.slice(0, n).reduce((t, r) => t + r, 0);
+      if (now.length < n || sum(now) !== sum(prev)) return null;
+      return { w, goal, reps: now, stall: true };
+    }
     if (before && now.length < workAt(before.e, top(before.e)).length) return null;
     return { w, goal, reps: now };
   }
@@ -741,8 +752,8 @@ function paintStatus(card, ref) {
     } else if (p) {
       // Avisa que toca subir sin proponer un número; el ↑ de ANT. marca las
       // series que suben.
-      head = t(p.w ? 'exercise.progressLoad' : 'exercise.progressReps'); tail = t('exercise.progressHow');
-      title = t(p.goal ? 'exercise.progressWhyGoal' : 'exercise.progressWhy', { n: p.goal });
+      head = t(p.stall ? 'exercise.progressStall' : p.w ? 'exercise.progressLoad' : 'exercise.progressReps'); tail = t('exercise.progressHow');
+      title = t(p.stall ? 'exercise.progressWhyStall' : p.goal ? 'exercise.progressWhyGoal' : 'exercise.progressWhy', { n: p.goal });
     } else {
       tone = 'even'; head = t('status.target'); tail = t('status.targetHow');
     }
@@ -2159,7 +2170,7 @@ function moveStats(today = todayKey()) {
     const prog = loaded ? progressionFor(m.name, today) : null;
     let st;
     if (ago(last.date) > MOVE_OFF_DAYS) st = { k: 'off', weeks: Math.round(ago(last.date) / 7) };
-    else if (prog) st = { k: 'up' };
+    else if (prog) st = { k: 'up', stall: !!prog.stall };
     else if (since === 0 && h.length > 1) st = { k: 'pr' };
     else if (since >= MOVE_FLAT_SESSIONS) st = { k: 'flat', n: since };
     else st = { k: 'ok', n: since };
@@ -2168,7 +2179,7 @@ function moveStats(today = todayKey()) {
     // que tu mejor serie de la última vez.
     let goal;
     if (!loaded) { const r = Math.max(...last.reps, 0); goal = { k: 'reps', reps: r + 1, best: r }; }
-    else if (prog) goal = { k: 'up', w: prog.w, reps: prog.reps, range: prog.goal || 0 };
+    else if (prog) goal = { k: 'up', w: prog.w, reps: prog.reps, range: prog.goal || 0, stall: !!prog.stall };
     else { const lo = last.reps.indexOf(Math.min(...last.reps)); goal = { k: 'rep', w: last.top, reps: last.reps.map((r,i) => i === lo ? r + 1 : r), from: last.reps }; }
     return { key: m.key, name: m.name, loaded, hist: h, rec, first, last, pct, st, goal };
   }).filter(Boolean);
@@ -2179,6 +2190,7 @@ const nfW = kg => `${Number(toDisplay(kg)).toLocaleString(dateLocale(), {maximum
 const nfN = kg => Number(toDisplay(kg)).toLocaleString(dateLocale(), {maximumFractionDigits:1});
 const moveLabel = m => m.loaded ? `${nfW(m.first.top)} → ${nfW(m.last.top)}` : t('prog.repsRange', {a: m.first.v, b: m.last.v});
 function stText(st) {
+  if (st.stall) return t('prog.st.stall');
   if (st.k === 'off') return t('prog.st.off', {n: st.weeks});
   if (st.k === 'flat') return t('prog.st.flat', {n: st.n});
   if (st.k === 'ok') return st.n ? t(st.n === 1 ? 'prog.st.ok1' : 'prog.st.ok', {n: st.n}) : t('prog.st.first');
@@ -2186,7 +2198,7 @@ function stText(st) {
 }
 function goalText(g) {
   if (g.k === 'reps') return { t: t('prog.goal.reps', {n: g.reps}), why: t('prog.why.reps', {n: g.best}) };
-  if (g.k === 'up') return { t: t('prog.goal.up', {w: nfW(g.w)}), why: g.range ? t('prog.why.upRange', {w: nfW(g.w), n: g.range}) : t('prog.why.up', {w: nfW(g.w), r: g.reps.join('·')}) };
+  if (g.k === 'up') return { t: t('prog.goal.up', {w: nfW(g.w)}), why: g.stall ? t('prog.why.upStall', {w: nfW(g.w), r: g.reps.join('·'), n: g.range}) : g.range ? t('prog.why.upRange', {w: nfW(g.w), n: g.range}) : t('prog.why.up', {w: nfW(g.w), r: g.reps.join('·')}) };
   return { t: `${nfW(g.w)} × ${g.reps.join('·')}`, why: t('prog.why.rep', {r: g.from.join('·')}) };
 }
 function sparkSvg(vals, w, h, col, stretch) {
