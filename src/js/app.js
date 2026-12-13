@@ -28,10 +28,15 @@ function showAlert(message) { return openDialog(message); }
 // "guardado" era un modal que había que cerrar con otro toque; los modales
 // quedan para lo que exige decidir (confirmaciones y errores).
 let toastTimer = null, toastHasAction = false;
-function showToast(message, { action = null, onAction = null, ms = 3000 } = {}) {
-  const el = $('#toast'), btn = $('#toastAction');
+// Con `time`, el aviso abre con ese tiempo grande (y `timeSub` debajo) y lleva
+// `sub` como segunda línea: así se avisa cuánto duró la sesión al guardarla.
+function showToast(message, { action = null, onAction = null, ms = 3000, time = '', timeSub = '', sub = '' } = {}) {
+  const el = $('#toast'), btn = $('#toastAction'), msg = $('#toastMsg');
   clearTimeout(toastTimer);
-  $('#toastMsg').textContent = message;
+  el.classList.toggle('is-big', !!time);
+  if (time) msg.innerHTML = `<span class="toast-tm"><b>${escapeHtml(time)}</b>${timeSub ? `<small>${escapeHtml(timeSub)}</small>` : ''}</span>`
+    + `<span class="toast-txt">${escapeHtml(message)}${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</span>`;
+  else msg.textContent = message;
   toastHasAction = !!action;
   btn.hidden = !action; btn.textContent = action || '';
   btn.onclick = action ? () => { hideToast(); onAction?.(); } : null;
@@ -1314,10 +1319,61 @@ function onSetDone(row) {
   const n = $('.set-number', row);
   n.classList.remove('just-filled'); void n.offsetWidth; n.classList.add('just-filled');
   if (navigator.vibrate && localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate(10);
+  if (activeSession && activeSession.date === todayKey() && !activeSession._datePicked) {
+    (activeSession._times ||= []).push(Date.now()); saveDraft();
+  }
   if (localStorage.getItem(AUTOREST_KEY) === 'off' || activeSession?.date !== todayKey()) return;
   startRest();
   const timer = $('#restTimer');
   timer.classList.remove('just-started'); void timer.offsetWidth; timer.classList.add('just-started');
+}
+// --- Cuánto duró la sesión --------------------------------------------------
+// Cada serie marcada como hecha deja su hora en `_times` (solo hoy: un día pasado
+// se está pasando en limpio). La duración va de la primera a la última serie; lo
+// que pasa después (camarín, Finalizar) no cuenta. Un hueco de más de una hora
+// entre dos series tampoco: el borrador quedó abierto y se siguió otro día.
+const GAP_MS = 3600e3;
+// atajo: menos de 5 min no se guarda (series marcadas de corrido al pasar en limpio
+// lo de hoy); si alguien entrena de verdad menos que eso, bajar el umbral.
+const MIN_SESSION_S = 300;
+// Milisegundos entrenados. Con `now`, suma lo que corre desde la última serie
+// mientras no pase de una hora (el reloj en vivo).
+function activeMs(times, now) {
+  const ts = (Array.isArray(times) ? times : []).filter(Number.isFinite).sort((a, b) => a - b);
+  let ms = 0;
+  for (let i = 1; i < ts.length; i++) { const d = ts[i] - ts[i-1]; if (d <= GAP_MS) ms += d; }
+  if (now != null && ts.length) { const d = now - ts.at(-1); if (d >= 0 && d <= GAP_MS) ms += d; }
+  return ms;
+}
+// Lo que queda guardado en la sesión, o null si no hay nada que valga la pena.
+function sessionTiming(times) {
+  const ts = (Array.isArray(times) ? times : []).filter(Number.isFinite).sort((a, b) => a - b);
+  if (ts.length < 2) return null;
+  const durationSec = Math.round(activeMs(ts) / 1000);
+  if (durationSec < MIN_SESSION_S) return null;
+  return { startedAt: new Date(ts[0]).toISOString(), endedAt: new Date(ts.at(-1)).toISOString(), durationSec };
+}
+// "1 h 07 min" / "48 min"; corto: "1 h 07" / "48 min".
+function fmtDur(sec, short = false) {
+  const m = Math.round(sec / 60), h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0');
+  return h ? t(short ? 'dur.hmShort' : 'dur.hm', { h, m: mm }) : t('dur.m', { m });
+}
+// Reloj en vivo: "47:12", "1:05:30".
+function fmtClock(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+// En español 24 h ("19:05"): es-CO daría "07:05 p. m.", largo para la franja.
+const fmtHour = iso => new Intl.DateTimeFormat(dateLocale(), getLang() === 'en' ? { hour: 'numeric', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+// Contra la última vez que hiciste esa rutina con tiempo guardado: {text, d} o null.
+function durDelta(s) {
+  const key = (s.name || '').trim().toLowerCase();
+  if (!key || !s.durationSec) return null;
+  const p = sessions.filter(x => x.id !== s.id && x.date < s.date && x.durationSec && (x.name || '').trim().toLowerCase() === key)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!p) return null;
+  const d = Math.round(s.durationSec / 60) - Math.round(p.durationSec / 60);
+  return { d, date: p.date, text: d ? t(d > 0 ? 'dur.more' : 'dur.less', { n: Math.abs(d) }) : t('dur.same') };
 }
 // El siguiente movimiento que falta: primero hacia abajo, después desde arriba.
 function nextPending(card) {
@@ -1538,6 +1594,14 @@ function setSessionDate(key) {
 }
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Panel lateral en vivo (desktop) / resumen sobre "Finalizar" (móvil).
+// ¿Corre el reloj? Hay series marcadas y la última fue hace menos de una hora.
+const clockRunning = () => { const ts = activeSession?._times; return !!ts?.length && Date.now() - Math.max(...ts) <= GAP_MS; };
+// Un tic por segundo: solo toca el número (repintar todo el panel cada segundo sobra).
+setInterval(() => {
+  const el = document.getElementById('lsClock'); if (!el || document.hidden || editingSession) return;
+  el.textContent = fmtClock(activeMs(activeSession?._times, Date.now()));
+  const dot = document.getElementById('lsDot'); if (dot) dot.hidden = !clockRunning();
+}, 1000);
 function renderLiveSummary() {
   const root = $('#liveSummary'); if (!root || editingSession) return; // el panel en vivo es de CAPTURAR
   const list = cards();
@@ -1557,7 +1621,10 @@ function renderLiveSummary() {
     });
   });
   root.hidden = false;
-  root.innerHTML = `<span class="ls-title">${t('live.title')}</span><div class="ls-grid">`
+  // El reloj de la sesión: arriba a la derecha, desde la primera serie marcada.
+  const ts = activeSession?._times, first = ts?.length ? Math.min(...ts) : null;
+  const clock = first == null ? '' : `<span class="ls-clock"><b id="lsClock">${fmtClock(activeMs(ts, Date.now()))}</b><small>${t('live.since', { h: fmtHour(first) })}</small></span>`;
+  root.innerHTML = `<div class="ls-head"><span class="ls-title"><i class="ls-dot" id="lsDot" aria-hidden="true"${clockRunning() ? '' : ' hidden'}></i>${t('live.title')}</span>${clock}</div><div class="ls-grid">`
     + `<div class="ls-cell"><b>${done}/${list.length}</b><i>${t('live.moves')}</i></div>`
     + `<div class="ls-cell"><b>${sets}</b><i>${t('live.sets')}</i></div>`
     + `<div class="ls-cell"><b>${nf(vol)}<em style="font-style:normal;font-size:.6em;color:var(--muted)"> ${unitLabel()}</em></b><i>${t('live.volume')}</i></div>`
@@ -1568,8 +1635,10 @@ function collectSession() {
   const exercises = cards().map(card => ({name:$('.exercise-name',card).value.trim(), sets:$$('.set-row',card).map(r=>({weight:fromDisplay(num($('.set-weight',r).value)),reps:num($('.set-reps',r).value)})).filter(s=>s.weight||s.reps)})).filter(e=>e.name && e.sets.length);
   // `_draft`/`_unit` son marcas del borrador: no deben acabar en el historial, o
   // al reabrir la sesión sus kilos se releerían como si fueran otra unidad.
-  const {_draft, _unit, _datePicked, ...base} = activeSession || {};
-  return {...base, name:$('#sessionName').value.trim(), exercises};
+  // `_times` (la hora de cada serie) se resume en inicio, fin y duración.
+  const {_draft, _unit, _datePicked, _times, ...base} = activeSession || {};
+  const timing = !_datePicked && sessionTiming(_times);
+  return {...base, ...(timing || {}), name:$('#sessionName').value.trim(), exercises};
 }
 async function finishSession() {
   const entry=collectSession(); if(!entry.exercises.length){ await showAlert(t('session.needExercise')); return; }
@@ -1588,11 +1657,17 @@ async function finishSession() {
   // Si cambiaste la rutina, el aviso trae para guardarla y dura más: hay que
   // leerlo y decidir. Con récord, la hoja va primero y el aviso al cerrarla.
   const offer = changed ? { action: t('routines.saveAs'), onAction: () => saveAsRoutine(entry.name, planFromSession(entry.exercises)), ms: 8000 } : null;
-  const savedLine = t('session.savedToast', { n: entry.exercises.reduce((a, e) => a + e.sets.length, 0) });
+  const nSets = entry.exercises.reduce((a, e) => a + e.sets.length, 0);
+  const savedLine = t('session.savedToast', { n: nSets });
+  // Con tiempo guardado, el aviso abre con cuánto duró y cuánto más o menos que la vez anterior.
+  const dur = entry.durationSec ? { time: fmtDur(entry.durationSec, true), timeSub: durDelta(entry)?.text || '' } : null;
+  const setsWord = `${nSets} ${t(nSets === 1 ? 'day.statSet1' : 'day.statSets')}`;
   if (prs.length) {
     await showPRSheet(prs, score.total ? t('session.beatenSentence', { n: score.beaten, total: score.total }) : '');
-    if (offer) showToast(t('routines.changedToast', { name: entry.name.trim() }), offer);
+    if (offer) showToast(t('routines.changedToast', { name: entry.name.trim() }), { ...offer, ...(dur || {}) });
+    else if (dur) showToast(t('session.saved'), { ms: 4500, ...dur, sub: setsWord });
   }
+  else if (dur) showToast(t('session.saved'), { ...(offer || { ms: 4500 }), ...dur, sub: setsWord + (scoreLine ? ` · ${scoreLine}` : '') });
   else showToast(savedLine + (scoreLine ? ` · ${scoreLine}` : ''), offer || { ms: scoreLine ? 4500 : 3000 });
   // Se espera a la subida ANTES de decidir si hay que avisar: si acaba de
   // respaldar, no tiene sentido abrir un diálogo diciendo que no lo hizo.
@@ -1959,7 +2034,10 @@ function renderDay() {
     let dv = p && sessionVolume(p) ? Math.round((sessionVolume(s) - sessionVolume(p)) / sessionVolume(p) * 100) : null;
     if (dv != null && Math.abs(dv) > 200) dv = null; // la anterior fue muy corta: el % no dice nada
     const name = s.name || t('history.unnamed');
-    return `<header><div><h3 class="k">${escapeHtml(name)}</h3><small>${dv == null ? countLabel('day.moves', groupByKey(s.exercises).length) : escapeHtml(t('day.vsSame', {p: (dv >= 0 ? '+' : '') + dv, name, d: dateShort(p.date)}))}</small></div><button type="button" class="secondary-button dd-edit" data-id="${escapeHtml(s.id)}">${t('history.edit')}</button></header>`; };
+    return `<header><div><h3 class="k">${escapeHtml(name)}</h3><small>${dv == null ? countLabel('day.moves', groupByKey(s.exercises).length) : escapeHtml(t('day.vsSame', {p: (dv >= 0 ? '+' : '') + dv, name, d: dateShort(p.date)}))}</small></div><button type="button" class="secondary-button dd-edit" data-id="${escapeHtml(s.id)}">${t('history.edit')}</button></header>${sessWhen(s)}`; };
+  // Cuánto duró, de qué hora a qué hora y contra la última vez de esa rutina (solo sesiones con tiempo).
+  const sessWhen = s => { if (!s.durationSec) return ''; const dd = durDelta(s);
+    return `<div class="dd-when"><span class="dd-clock" aria-hidden="true"></span><div><b>${fmtDur(s.durationSec)}</b><small>${s.startedAt && s.endedAt ? `${fmtHour(s.startedAt)} → ${fmtHour(s.endedAt)}` : ''}</small></div>${dd ? `<div class="dd-dlt">${escapeHtml(dd.text)}<small>${t('dur.vs', {d: dateShort(dd.date)})}</small></div>` : ''}</div>`; };
   const exRow = g => { const p = prevExercise(g.key, k), m = stats.find(x => x.key === g.key), rec = m && isDayRecord(m.hist, k), ds = setDeltas(p?.sets, g.sets);
     const now = g.sets.map((z, j) => { const x = ds[j];
       return setTxt(z) + (!x ? '' : x.kg ? ` <em class="${x.kg}">${x.kg === 'up' ? '↑' : '↓'} ${unitLabel()}</em>` : x.d > 0 ? ` <em class="up">+${x.d}</em>` : x.d < 0 ? ` <em class="dn">${x.d}</em>` : ''); }).join('<br>');
@@ -2628,6 +2706,7 @@ window.LOADOUT_TEST = {
   homeLists, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, beatenCount, setDeltas, isDayRecord, groupByKey, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
+  activeMs, sessionTiming, fmtDur, durDelta,
   getTemplates: () => templates, setTemplates: v => { templates = v; },
   getDeleted: () => deletedIds, setDeleted: v => { deletedIds = v; },
 };

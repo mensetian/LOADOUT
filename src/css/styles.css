@@ -751,3 +751,27 @@ body.is-reordering .exercise-card:not(.is-dragging){filter:opacity(.5) saturate(
 .tap{cursor:pointer}.pg-tbl tr.tap td:last-child::after{content:'  ›';color:var(--muted)}.rc-row.tap,.rc-pod.tap{position:relative}.rc-row.tap::after{content:'›';position:absolute;right:6px;top:50%;transform:translateY(-50%);color:var(--muted)}.rc-row.tap{padding-right:20px}.rc-last.tap::before{content:'›';position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:22px}
 .tap:active,button.dd-ex:active{filter:brightness(1.25)}
 [tabindex="-1"]:focus{outline:none}
+
+/* === Duración de la sesión: reloj en vivo, aviso al guardar y franja del día === */
+.ls-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.live-summary .ls-head .ls-title{margin:0}
+.ls-dot{display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--hot);box-shadow:0 0 10px var(--hot);vertical-align:1px;animation:lsPulse 1.6s ease-in-out infinite}
+@keyframes lsPulse{50%{opacity:.35}}
+.ls-clock{flex:none;text-align:right;line-height:1}
+.ls-clock b{display:block;font:700 32px var(--display);letter-spacing:-.03em;color:var(--hot)}
+.ls-clock small{display:block;margin-top:4px;color:var(--muted);font-size:11px}
+.toast.is-big{flex-wrap:wrap;align-items:stretch;padding-top:10px;padding-bottom:10px}
+.toast.is-big .toast-msg{flex:1 1 100%}
+.toast.is-big .toast-action{margin-left:auto}
+.toast.is-big .toast-msg{display:flex;align-items:center;gap:14px}
+.toast-tm{flex:none;padding-right:14px;border-right:1px solid var(--line);line-height:1}
+.toast-tm b{display:block;font-size:26px;letter-spacing:-.02em;color:var(--hot);white-space:nowrap}
+.toast-tm small{display:block;margin-top:4px;color:var(--muted);font-size:11px;font-weight:500}
+.toast-txt small{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.dd-when{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.dd-when b{font-size:17px}.dd-when small{display:block;color:var(--muted);font-size:12px}
+.dd-clock{position:relative;flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--hot)}
+.dd-clock::before,.dd-clock::after{content:'';position:absolute;left:calc(50% - 1px);top:50%;width:2px;border-radius:2px;background:var(--hot);transform-origin:50% 0}
+.dd-clock::before{height:9px;transform:rotate(180deg)}.dd-clock::after{height:7px;transform:rotate(-60deg)}
+.dd-dlt{margin-left:auto;text-align:right;font-size:12px;font-weight:600;line-height:1.2}
+@media(prefers-reduced-motion:reduce){.ls-dot{animation:none}}

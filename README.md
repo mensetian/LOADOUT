@@ -47,6 +47,12 @@ Decisiones de diseño que marcan el carácter del proyecto:
 - **Cargar rutina anterior** — precarga los ejercicios de tu última sesión con ese
   nombre, con los pesos/reps previos como referencia.
 - **Limpiar** — vacía los movimientos de la sesión en curso.
+- **Duración de la sesión** — sin botón de iniciar: cuenta desde la primera serie que
+  marcas hasta la última. «Sesión en curso» muestra el reloj corriendo; al finalizar, el
+  aviso abre con cuánto duró y cuánto más o menos que la vez anterior de esa rutina, y la
+  vista del día del Calendario lo guarda con la hora de inicio y fin. Un hueco de más de
+  una hora entre dos series no cuenta, un día pasado no se mide y menos de 5 min no se
+  guarda. Las sesiones anteriores a esta función no tienen tiempo.
 - **Sugerencia por serie** — la columna ANT. propone lo que hiciste en esa serie la
   última vez (o, si ese día hubo menos series, el objetivo de la fila). Tocarla —o el
   nº de serie— escribe justo esos valores; lo tecleado a mano nunca se pisa.

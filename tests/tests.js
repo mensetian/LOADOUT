@@ -925,6 +925,45 @@ function run(frameWindow) {
       assert(!c[10].streak, 'después de hoy no es racha');
       assert(w.calMonth(2026, 11, () => null, null, '2026-12-09').every(x => !x || !x.streak), 'sin racha, nada naranja');
     });
+
+    group('DURACIÓN DE LA SESIÓN');
+    const M = 60e3, T0 = Date.UTC(2026, 11, 11, 22, 5);
+    test('va de la primera a la última serie marcada', () => {
+      const tm = w.sessionTiming([T0 + 67*M, T0, T0 + 30*M]); // desordenadas a propósito
+      equal(tm.durationSec, 67*60);
+      equal(tm.startedAt, new Date(T0).toISOString());
+      equal(tm.endedAt, new Date(T0 + 67*M).toISOString());
+    });
+    test('un hueco de más de una hora entre dos series no cuenta', () => {
+      equal(w.sessionTiming([T0, T0 + 20*M, T0 + 20*M + 61*M, T0 + 20*M + 71*M]).durationSec, 30*60);
+      equal(w.activeMs([T0, T0 + 60*M]), 60*M, 'una hora justa sí cuenta');
+    });
+    test('sin dos series o con menos de 5 min no guarda tiempo', () => {
+      equal(w.sessionTiming([]), null); equal(w.sessionTiming(undefined), null);
+      equal(w.sessionTiming([T0]), null);
+      equal(w.sessionTiming([T0, T0 + 4*M]), null);
+      assert(w.sessionTiming([T0, T0 + 5*M]), '5 min ya se guarda');
+    });
+    test('el reloj en vivo suma lo que corre desde la última serie, hasta una hora', () => {
+      equal(w.activeMs([T0, T0 + 10*M], T0 + 15*M), 15*M);
+      equal(w.activeMs([T0, T0 + 10*M], T0 + 10*M + 61*M), 10*M, 'pasada la hora se queda quieto');
+    });
+    test('formato: 1 h 07 min y 48 min', () => {
+      equal(w.fmtDur(67*60), '1 h 07 min'); equal(w.fmtDur(67*60, true), '1 h 07'); equal(w.fmtDur(48*60), '48 min');
+    });
+    test('compara con la última vez de esa rutina que tiene tiempo', () => {
+      w.setSessions([
+        { ...session('a', '2026-12-01'), name: 'Pecho', durationSec: 80*60 },
+        { ...session('b', '2026-12-04'), name: 'pecho ', durationSec: 75*60 },
+        { ...session('c', '2026-12-08'), name: 'Pecho' },               // sin tiempo: se salta
+        { ...session('d', '2026-12-06'), name: 'Pierna', durationSec: 40*60 },
+      ]);
+      const now = { ...session('e', '2026-12-11'), name: 'Pecho', durationSec: 67*60 };
+      const dd = w.durDelta(now);
+      equal(dd.d, -8); equal(dd.date, '2026-12-04');
+      equal(w.durDelta({ ...now, name: 'Espalda' }), null, 'rutina sin tiempo antes');
+      equal(w.durDelta({ ...now, durationSec: undefined }), null, 'sesión sin tiempo');
+    });
   } finally {
     w.setSessions(realSessions);
     w.setTemplates(realTemplates);
