@@ -1823,7 +1823,7 @@ function renderHomePoster() {
         cells += `<button type="button" class="${cls}" data-date="${k}" aria-label="${escapeHtml(lbl)}"></button>`; }
       else cells += `<i class="${cls}"></i>`; } }
   const ms = nextMilestone(n);
-  box.innerHTML = `<button type="button" class="home-poster" aria-label="${escapeHtml(label)}"><svg class="hp-svg" aria-hidden="true"></svg><span class="hp-ov">${head}${badge}</span></button>`
+  box.innerHTML = `<button type="button" class="home-poster${homeCurve ? '' : ' is-flat'}" aria-label="${escapeHtml(label)}"><svg class="hp-svg" aria-hidden="true"></svg><span class="hp-ov">${head}${badge}</span></button>`
     + `<h2 class="home-h">${t('home.heatTitle', { n: weeks.length })}</h2>`
     + `<div class="home-heat" style="--hw:${weeks.length}">${cells}</div>`
     + `<p class="hh-leg"><span><i class="is-strength"></i>${t('home.strength')}</span><span><i class="is-cardio"></i>${t('home.cardio')}</span>${ms ? `<span class="hh-ms">${t('home.milestone', { n: ms.weeks, date: escapeHtml(dateShort(ms.date)) })}</span>` : ''}</p>`;
