@@ -1580,7 +1580,7 @@ function paintDateChip() {
 }
 function paintPickedDay() {
   const d = activeSession?.date, hoy = !d || d === todayKey();
-  $$('#streakWeek .wd, #homeWeek .hw-c').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
+  $$('#streakWeek .wd, #homeWeek .hh-c[data-date]').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
 }
 // Única puerta para cambiar el día de la captura (chip, ×, franja, semana).
 // `_datePicked` distingue un día elegido del "hoy" con que nace toda sesión:
@@ -1741,27 +1741,116 @@ function weeksFrom(dates, n=8, now=new Date()) {
   return out;
 }
 const weeksHistory = (n=8, now=new Date()) => weeksFrom(trainedDates(), n, now);
-// La semana de «Antes de empezar»: cerrada son 7 puntos y la racha; abierta,
-// el calendario para elegir día y las barras de las últimas 8 semanas.
-function renderHomeWeek() {
-  const box=$('#homeWeek'); if(!box) return;
-  const open=box.querySelector('.home-wk')?.getAttribute('aria-expanded')==='true';
-  const strip=weekStrip(), n=weekStreak(), trained=strip.filter(d=>d.trained).length;
-  const cls=d=>`${d.kind?' is-'+d.kind:''}${d.isToday?' is-today':''}`;
-  const dots=strip.map(d=>`<span class="hw-d${cls(d)}"><i></i>${d.letter}</span>`).join('');
-  const cal=strip.map(d=>{
-    const label=escapeHtml(d.isToday?t('streak.pickToday'):t('streak.pickDay',{date:dateWeekday(d.key)}));
-    return `<button type="button" class="hw-c${cls(d)}" data-date="${d.key}" aria-label="${label}"${d.future?' disabled':''}>${d.letter}<b>${Number(d.key.slice(8))}</b></button>`;
-  }).join('');
-  const weeks=weeksHistory(8);
-  const bars=weeks.map((w,i)=>`<i class="${i===weeks.length-1?'now':w.count?'on':''}" style="height:${6+w.count*6}px"></i>`).join('');
-  box.innerHTML=`<button type="button" class="home-wk" aria-expanded="${open}" aria-controls="homeWeekDetail"><span class="hw-days">${dots}</span><span class="hw-rs">${n?t('home.streak',{n}):t('home.cold')}</span><span class="hw-cv" aria-hidden="true">⌄</span></button>`
-    +`<div class="home-wkd" id="homeWeekDetail"${open?'':' hidden'}><div class="hw-cal">${cal}</div>`
-    +`<div class="hw-sum"><p class="hw-t">${t(n===1?'home.streakLong1':'home.streakLong',{n:`<b>${n}</b>`})}<br>${t(trained===1?'home.weekCount1':'home.weekCount',{n:trained})}</p>`
-    +`<div class="hw-graph"><p class="hw-cap">${t('home.last8')}</p><div class="hw-bars" aria-hidden="true">${bars}</div></div></div></div>`;
-  box.querySelector('.home-wk').onclick=e=>{ const b=e.currentTarget, o=b.getAttribute('aria-expanded')!=='true';
-    b.setAttribute('aria-expanded',o); $('#homeWeekDetail').hidden=!o; };
-  $$('.hw-c',box).forEach(b=>b.onclick=()=>{ if(!b.disabled) pickWeekDay(b.dataset.date); });
+// Curva del póster de inicio. No es la misma cuenta que strengthTrend (el
+// movimiento estrella contra hace ~30 días, en Progreso): acá entran todos los
+// movimientos con carga y 3+ sesiones; en cada fecha, cada movimiento ya empezado
+// aporta su mejor e1RM hasta ahí dividido por el de su primera sesión, y se
+// promedia. Son mejores marcas: la curva nunca baja (tampoco cuando se suma un
+// movimiento nuevo, que entraría con 0 % y tiraría el promedio hacia abajo).
+function strengthCurve(list) {
+  const byKey = new Map(), all = new Set();
+  for (const s of list || []) { if (!s?.date) continue; all.add(s.date);
+    for (const e of s.exercises || []) { const k = exKey(e.name); if (!k) continue;
+      const best = Math.max(0, ...(e.sets || []).map(e1rm)); if (!(best > 0)) continue;
+      if (!byKey.has(k)) byKey.set(k, new Map());
+      const m = byKey.get(k); m.set(s.date, Math.max(m.get(s.date) || 0, best)); } }
+  const since = [...all].sort()[0] || null;
+  const moves = [...byKey.values()].filter(m => m.size >= 3).map(m => [...m].sort((a, b) => a[0].localeCompare(b[0])));
+  if (!moves.length) return { points: [], pct: null, since };
+  const start = moves.reduce((a, m) => m[0][0] < a ? m[0][0] : a, moves[0][0][0]);
+  const dates = [...all].filter(d => d >= start).sort();
+  const st = moves.map(() => ({ i: 0, best: 0 }));
+  const points = []; let prev = 0;
+  for (const d of dates) { let sum = 0, n = 0;
+    moves.forEach((m, j) => { const s = st[j];
+      while (s.i < m.length && m[s.i][0] <= d) { s.best = Math.max(s.best, m[s.i][1]); s.i++; }
+      if (s.i) { sum += s.best / m[0][1]; n++; } });
+    prev = Math.max(prev, n ? (sum / n - 1) * 100 : 0);
+    points.push({ date: d, pct: prev }); }
+  return { points, pct: Math.round(prev), since };
+}
+// Próximo hito de racha: cuántas semanas y el domingo de la semana en que se cumple.
+const STREAK_MILESTONES = [4, 8, 12, 16, 20, 26, 39, 52, 78, 104];
+function nextMilestone(streak, now = new Date()) {
+  if (!(streak > 0)) return null;
+  const weeks = STREAK_MILESTONES.find(m => m > streak); if (!weeks) return null;
+  const sun = new Date(now); sun.setHours(12, 0, 0, 0); sun.setDate(sun.getDate() + (7 - sun.getDay()) % 7 + 7 * (weeks - streak));
+  return { weeks, date: keyOf(sun) };
+}
+// Columnas del mapa de días: últimas 22 semanas, o desde la primera entrenada (mínimo 8).
+function heatWeeks(dates, now = new Date()) {
+  const cur = mondayKey(now), first = [...dates].sort()[0];
+  const span = first ? Math.round((new Date(cur + 'T12:00') - new Date(mondayKey(new Date(first + 'T12:00')) + 'T12:00')) / 6048e5) + 1 : 8;
+  const n = Math.min(22, Math.max(8, span)), out = [];
+  for (let i = n - 1; i >= 0; i--) { const d = new Date(cur + 'T12:00'); d.setDate(d.getDate() - 7 * i); out.push(keyOf(d)); }
+  return out;
+}
+const monthShort = k => new Date(k + 'T12:00').toLocaleDateString(dateLocale(), { month: 'short' }).replace('.', '');
+let homeCurve = null, homeDrawn = false, homeRO = null;
+// «Antes de empezar», arriba (renderHome pinta lo de abajo): el póster (curva de fuerza, % y racha) y el mapa de días.
+function renderHomePoster() {
+  const box = $('#homeWeek'); if (!box) return;
+  const dates = trainedDates();
+  document.body.classList.toggle('has-poster', dates.length > 0);
+  if (!dates.length) { box.innerHTML = ''; homeCurve = null; return; }
+  const n = weekStreak(), curve = strengthCurve(sessions);
+  homeCurve = curve.points.length >= 2 ? curve : null;
+  const sinceD = curve.since && new Date(curve.since + 'T12:00');
+  const month = sinceD ? sinceD.toLocaleDateString(dateLocale(), sinceD.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' }) : '';
+  const unit = t(n === 1 ? 'home.week1' : 'home.weeks');
+  const streakTxt = n ? `${n} ${unit}` : t('home.cold');
+  const flame = `<svg viewBox="0 0 92 112" aria-hidden="true"><defs><linearGradient id="hpFlame" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:var(--hot)"/><stop offset="1" style="stop-color:var(--gold)"/></linearGradient></defs><path fill="url(#hpFlame)" d="M46 4c6 18 30 30 30 60a30 30 0 0 1-60 0c0-14 7-22 14-28 0 12 6 19 12 19-6-14-6-34 4-51z"/></svg>`;
+  const badge = `<span class="hp-badge${n ? '' : ' is-cold'}">${flame}${n ? `<b>${n}</b><span>${unit}</span>` : `<span>${t('home.cold')}</span>`}</span>`;
+  const head = homeCurve
+    ? `<span class="hp-txt"><span class="hp-big">+${curve.pct}<small> %</small></span><span class="hp-sub">${t('home.since', { m: escapeHtml(month) })}</span></span>`
+    : `<span class="hp-txt"><span class="hp-sub">${t('home.noCurve')}</span></span>`;
+  const label = homeCurve ? `${t('home.posterAria', { pct: curve.pct, m: month })} · ${streakTxt}` : `${t('home.noCurve')} · ${streakTxt}`;
+  // Mapa: columnas = semanas, filas = lunes→domingo.
+  const lifted = new Set(sessions.map(s => s.date)), moved = new Set(cardio.map(c => c.date));
+  const weeks = heatWeeks(dates), tKey = todayKey(), curMon = mondayKey(new Date()), letters = t('week.days').split(' ');
+  let cells = '<span></span>';
+  weeks.forEach((m, i) => { const prev = weeks[i - 1];
+    cells += `<em>${!prev || prev.slice(5, 7) !== m.slice(5, 7) ? escapeHtml(monthShort(m)) : ''}</em>`; });
+  for (let r = 0; r < 7; r++) {
+    cells += `<s>${r % 2 ? '' : letters[r] || ''}</s>`;
+    for (const m of weeks) { const d = new Date(m + 'T12:00'); d.setDate(d.getDate() + r); const k = keyOf(d);
+      const s = lifted.has(k), c = moved.has(k), kind = s && c ? 'both' : s ? 'strength' : c ? 'cardio' : '';
+      const cls = `hh-c${kind ? ' is-' + kind : ''}${k === tKey ? ' is-today' : ''}${k > tKey ? ' is-future' : ''}`;
+      if (kind) { const what = t(kind === 'both' ? 'streak.both' : kind === 'cardio' ? 'home.cardio' : 'home.strength');
+        cells += `<button type="button" class="${cls}" data-day="${k}" aria-label="${escapeHtml(`${dateWeekday(k)} · ${what}`)}"></button>`; }
+      else if (m === curMon && k <= tKey) {
+        const lbl = k === tKey ? t('streak.pickToday') : t('streak.pickDay', { date: dateWeekday(k) });
+        cells += `<button type="button" class="${cls}" data-date="${k}" aria-label="${escapeHtml(lbl)}"></button>`; }
+      else cells += `<i class="${cls}"></i>`; } }
+  const ms = nextMilestone(n);
+  box.innerHTML = `<button type="button" class="home-poster" aria-label="${escapeHtml(label)}"><svg class="hp-svg" aria-hidden="true"></svg><span class="hp-ov">${head}${badge}</span></button>`
+    + `<h2 class="home-h">${t('home.heatTitle', { n: weeks.length })}</h2>`
+    + `<div class="home-heat" style="--hw:${weeks.length}">${cells}</div>`
+    + `<p class="hh-leg"><span><i class="is-strength"></i>${t('home.strength')}</span><span><i class="is-cardio"></i>${t('home.cardio')}</span>${ms ? `<span class="hh-ms">${t('home.milestone', { n: ms.weeks, date: escapeHtml(dateShort(ms.date)) })}</span>` : ''}</p>`;
+  box.querySelector('.home-poster').onclick = () => $('.tab[data-view="progress"]')?.click();
+  $$('.home-heat button', box).forEach(b => b.onclick = () => b.dataset.day ? openDay(b.dataset.day) : pickWeekDay(b.dataset.date));
+  const svg = box.querySelector('.hp-svg');
+  homeRO?.disconnect(); homeRO = new ResizeObserver(() => drawPoster(svg)); homeRO.observe(svg);
+}
+// Se dibuja al ancho real; el ResizeObserver lo redibuja al girar o al hacerse
+// visible (con el panel oculto mide 0 y no dibuja nada).
+function drawPoster(svg) {
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+  if (!homeCurve) { svg.innerHTML = ''; return; }
+  const pts = homeCurve.points, t0 = new Date(pts[0].date + 'T12:00').getTime(), t1 = new Date(pts.at(-1).date + 'T12:00').getTime();
+  const top = Math.max(1, ...pts.map(p => p.pct));
+  const X = d => 6 + (new Date(d + 'T12:00').getTime() - t0) / Math.max(1, t1 - t0) * (W - 24), Y = v => H - 26 - v / top * (H - 26 - 150);
+  const xy = pts.map(p => [X(p.date), Y(p.pct)]), last = xy.at(-1);
+  const line = 'M' + xy.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+  let months = '';
+  const d = new Date(t0); d.setDate(1); d.setMonth(d.getMonth() + 1);
+  for (; d.getTime() <= t1; d.setMonth(d.getMonth() + 1)) { const x = X(keyOf(d)); if (x > 20 && x < W - 20) months += `<text x="${x.toFixed(1)}" y="${H - 6}" text-anchor="middle">${escapeHtml(monthShort(keyOf(d)))}</text>`; }
+  const anim = !homeDrawn && !reducedMotion(); homeDrawn = true;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `<defs><linearGradient id="hpArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hot);stop-opacity:.75"/><stop offset="1" style="stop-color:var(--hot);stop-opacity:.08"/></linearGradient></defs>`
+    + `<path d="${line} L${last[0].toFixed(1)} ${H} L${xy[0][0].toFixed(1)} ${H}Z" fill="url(#hpArea)"/>`
+    + `<path class="hp-line${anim ? ' is-anim' : ''}" d="${line}" pathLength="1" fill="none" stroke="var(--hot2)" stroke-width="3.5" stroke-linejoin="round"/>`
+    + `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="7" fill="var(--gold)" stroke="var(--bg)" stroke-width="3"/>${months}`;
 }
 // Tonelaje de los últimos 7 días y variación vs los 7 días previos.
 function volumeDelta() {
@@ -1802,7 +1891,7 @@ function renderStreak() {
     const label=escapeHtml(d.trained?`${pick} · ${kindName(d.kind)}`:pick);
     return `<button type="button" class="${cls}" data-date="${d.key}" title="${label}" aria-label="${label}"${d.future?' disabled':''}>${d.letter}</button>`;
   }).join('');
-  renderHomeWeek();
+  renderHomePoster();
   paintPickedDay();
   week.setAttribute('aria-label',t('streak.week',{n:trained}));
   // Sin racha no se muestra un "0": el hueco lo aprovecha mejor la invitación,
@@ -2706,7 +2795,7 @@ window.LOADOUT_TEST = {
   homeLists, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, beatenCount, setDeltas, isDayRecord, groupByKey, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
-  activeMs, sessionTiming, fmtDur, durDelta,
+  activeMs, sessionTiming, fmtDur, durDelta, strengthCurve, nextMilestone, heatWeeks,
   getTemplates: () => templates, setTemplates: v => { templates = v; },
   getDeleted: () => deletedIds, setDeleted: v => { deletedIds = v; },
 };

@@ -193,31 +193,41 @@ body:not(.has-moves) #addExercise{display:none}
 .home-panel .onboarding-steps li{font:13px/1.5 var(--display)}.home-panel .onboarding-steps li::before{font:700 13px var(--display)}
 .ghostbtn{display:block;width:100%;min-height:56px;margin-top:14px;border:2px dashed var(--line);border-radius:20px;background:none;color:var(--muted);font:600 16px var(--display);cursor:pointer}
 .ghostbtn:hover,.home-opt:hover{color:var(--ink)}
-.home-wk{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 16px;border:0;border-radius:18px;background:var(--panel);color:var(--muted);font:13px var(--display);cursor:pointer;text-align:left}
-.hw-days{display:flex;gap:11px}
-.hw-d{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px}
-.hw-d i{width:9px;height:9px;border-radius:50%;background:var(--line)}
-.hw-d.is-strength i{background:var(--hot)}.hw-d.is-cardio i{background:var(--ok)}.hw-d.is-both i{background:linear-gradient(90deg,var(--hot) 50%,var(--ok) 50%)}
-.hw-d.is-today{color:var(--ink);font-weight:700}.hw-d.is-today i{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--ink)}
-.hw-rs{margin-left:auto;white-space:nowrap}
-.hw-cv{font-size:16px;transition:transform .2s}.home-wk[aria-expanded=true] .hw-cv{transform:rotate(180deg)}
-.home-wkd{margin-top:8px;padding:16px;border-radius:18px;background:var(--panel)}
-.hw-cal{display:flex;gap:4px}
-.hw-c{flex:1;min-width:0;min-height:var(--tap);padding:0;border:0;background:none;color:var(--muted);font:13px var(--display);cursor:pointer}
-.hw-c b{display:grid;place-items:center;width:38px;height:38px;margin:5px auto 0;border-radius:50%;background:var(--panel2);font-size:15px;font-weight:600}
-.hw-c.is-strength b,.hw-c.is-both b{background:var(--hot);color:var(--on-hot)}.hw-c.is-cardio b{background:var(--ok);color:var(--on-hot)}
-.hw-c.is-today{color:var(--ink);font-weight:700}.hw-c.is-today:not(.is-strength,.is-cardio,.is-both) b{background:none;box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink)}
-.hw-c.is-picked b{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--hot)}
-.hw-c:disabled{opacity:.45;cursor:default}
-.hw-sum{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.hw-t{margin:0;color:var(--muted);font:13px/1.5 var(--display)}.hw-t b{color:var(--hot2);font-size:20px}
-.hw-cap{margin:0 0 6px;color:var(--muted);font:13px var(--display);text-align:right}
-.hw-bars{display:flex;align-items:flex-end;gap:5px;height:48px}
-.hw-bars i{width:12px;border-radius:4px;background:var(--line)}.hw-bars i.on{background:var(--hot)}.hw-bars i.now{background:none;box-shadow:inset 0 0 0 2px var(--hot)}
 .home-warn{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin-top:12px;padding:12px 12px 12px 16px;border:0;border-radius:18px;background:color-mix(in srgb,var(--red) 16%,var(--panel));color:var(--ink);font:14px var(--display);text-align:left;cursor:pointer}
 .home-warn.is-critical{box-shadow:inset 0 0 0 2px var(--red)}
 .hb-action{flex:none;display:inline-flex;align-items:center;min-height:var(--tap);padding:0 16px;border-radius:999px;background:var(--red);color:var(--on-hot);font:700 13px var(--display)}
-@media (prefers-reduced-motion:reduce){.hw-cv{transition:none}}
+/* Póster de inicio: curva de fuerza de borde a borde, % gigante y racha; debajo el mapa de días. */
+body.has-poster .home-title{display:none!important}
+.home-poster{position:relative;display:block;width:100%;height:320px;padding:0;border:0;border-radius:24px;overflow:hidden;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+@media (max-width:720px){.home-poster{width:calc(100% + 34px);margin:0 -17px;border-radius:0}}
+.home-poster:active{transform:none}
+.hp-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hp-svg text{fill:var(--muted);font:13px var(--display)}
+.hp-line.is-anim{stroke-dasharray:1;stroke-dashoffset:1;animation:hpDraw 1.1s ease-out forwards}
+@keyframes hpDraw{to{stroke-dashoffset:0}}
+.hp-ov{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px;pointer-events:none}
+.hp-txt{display:flex;flex-direction:column;min-width:0}
+.hp-big{font:700 clamp(64px,21vw,84px)/.9 var(--display);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.hp-big small{font-size:.42em;letter-spacing:0}
+.hp-sub{margin-top:6px;font:600 17px/1.3 var(--display)}
+.hp-badge{flex:none;display:flex;flex-direction:column;align-items:center;min-width:64px;padding:8px 10px;border-radius:18px;background:color-mix(in srgb,var(--bg) 70%,transparent);color:var(--muted);font:13px var(--display)}
+.hp-badge svg{width:30px;height:36px}
+.hp-badge b{color:var(--ink);font:700 26px/1 var(--display)}
+.hp-badge.is-cold span{max-width:72px;text-align:center}
+.home-heat{display:grid;grid-template-columns:18px repeat(var(--hw),minmax(0,1fr));gap:3px}
+.home-heat em{font:13px var(--display);font-style:normal;color:var(--muted);white-space:nowrap;overflow:visible;line-height:1}
+.home-heat s{text-decoration:none;font:13px/1 var(--display);color:var(--muted);align-self:center}
+.hh-c{display:block;aspect-ratio:1;min-width:0;padding:0;border:0;border-radius:3px;background:var(--panel2)}
+button.hh-c{cursor:pointer}
+.hh-c.is-strength,.hh-leg .is-strength{background:var(--hot)}.hh-c.is-cardio,.hh-leg .is-cardio{background:var(--ok)}
+.hh-c.is-both{background:linear-gradient(135deg,var(--hot) 50%,var(--ok) 50%)}
+.hh-c.is-future{background:transparent}
+.hh-c.is-today{outline:1.5px solid var(--ink);outline-offset:0}
+.hh-c.is-picked{outline:2px solid var(--hot);outline-offset:1px}
+.hh-leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0 0;color:var(--muted);font:13px var(--display)}
+.hh-leg span{display:inline-flex;align-items:center;gap:6px}.hh-leg i{width:11px;height:11px;border-radius:3px}
+.hh-ms{margin-left:auto}
+@media (prefers-reduced-motion:reduce){.hp-line.is-anim{animation:none;stroke-dashoffset:0}}
 
 /* --- Etapa 4 · el marco: sin barra vieja en el teléfono, aviso de respaldo en tarjeta, títulos como Entrenar --- */
 @media(max-width:1023px){.topbar,#streakBar{display:none}}

@@ -872,6 +872,28 @@ function run(frameWindow) {
       const r = w.weeksFrom(['2026-12-07','2026-12-07','2026-12-08','2026-11-30'], 3, new Date('2026-12-09T12:00'));
       equal(JSON.stringify(r), JSON.stringify([{monday:'2026-11-23',count:0},{monday:'2026-11-30',count:1},{monday:'2026-12-07',count:2}]));
     });
+    test('curva de fuerza: solo con carga y 3+ sesiones, nunca baja, promedio por movimiento', () => {
+      const S = (date, ex) => ({ date, exercises: ex.map(([name, sets]) => ({ name, sets: sets.map(([weight, reps]) => ({ weight, reps })) })) });
+      const c = w.strengthCurve([
+        S('2026-01-01', [['Press banca', [[100,0]]], ['Dominadas', [[0,10]]], ['Remo', [[50,0]]]]),
+        S('2026-01-08', [['press de banca', [[120,0]]], ['Remo', [[60,0]]], ['Sentadilla', [[100,0]]], ['Dominadas', [[0,12]]]]),
+        S('2026-01-15', [['Press banca', [[90,0]]], ['Sentadilla', [[150,0]]], ['Dominadas', [[0,14]]]]),
+        S('2026-01-22', [['Press banca', [[110,0]]], ['Sentadilla', [[100,0]]]]),
+      ]);
+      equal(c.points.map(p => Math.round(p.pct)).join(), '0,10,35,35');
+      equal(c.pct, 35); equal(c.since, '2026-01-01');
+      const e = w.strengthCurve([]); equal(e.points.length, 0); equal(e.pct, null);
+      equal(w.strengthCurve([S('2026-01-01', [['Remo', [[50,5]]]]), S('2026-01-02', [['Remo', [[55,5]]]])]).points.length, 0);
+    });
+    test('próximo hito de racha y su domingo', () => {
+      const now = new Date('2026-12-13T10:00'); // domingo
+      equal(JSON.stringify(w.nextMilestone(22, now)), JSON.stringify({ weeks: 26, date: '2027-01-10' }));
+      equal(JSON.stringify(w.nextMilestone(3, new Date('2026-12-09T10:00'))), JSON.stringify({ weeks: 4, date: '2026-12-20' }));
+      equal(w.nextMilestone(0, now), null); equal(w.nextMilestone(104, now), null);
+      equal(w.heatWeeks(['2026-12-01'], now).length, 8);
+      equal(w.heatWeeks(['2025-01-01'], now).length, 22);
+      equal(w.heatWeeks(['2025-01-01'], now).at(-1), '2026-12-07');
+    });
     test('progreso: estado y meta de cada movimiento (agrupa por exKey)', () => {
       const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
       const S = (id, n, ex) => ({ id, date: d(n), name: 'T', exercises: ex.map(([name, sets]) => ({ name, sets: sets.map(([weight, reps]) => ({ weight, reps })) })) });
