@@ -173,6 +173,15 @@ body.has-restbar .app-shell{padding-bottom:calc(var(--botnav) + var(--safe-b) + 
 .home-panel,.home-title{display:none}
 body.on-entrenar.on-capture:not(.has-moves) .home-panel{display:block;margin-bottom:18px}
 body.on-entrenar.on-capture:not(.has-moves) .home-title{display:block;margin:0;font:600 clamp(24px,7vw,30px)/1.15 var(--display);letter-spacing:-.02em}
+/* La marca vuelve al inicio: isotipo naranja + nombre, en la fila del ⋯; durante la sesión la cabecera es de la sesión. */
+.home-brand{display:none}
+body.on-entrenar.on-capture:not(.has-moves) .home-brand{display:flex;align-items:center;gap:10px;min-height:var(--tap);margin:0 0 2px}
+body.on-entrenar.on-capture:not(.has-moves) .session-head{align-items:flex-start}
+.home-brand .brand-mark{flex:none;width:32px;height:32px;border-radius:9px}
+.home-brand .brand-mark svg{width:20px;height:20px}
+.home-brand-word{color:var(--ink);font:700 21px/1 var(--display);letter-spacing:.09em}
+/* En escritorio el isotipo ya está en el riel: aquí queda solo el nombre. */
+@media(min-width:1024px){.home-brand .brand-mark{display:none}}
 /* En cardio la lista de rutinas y «Empezar sin rutina» son de fuerza: abajo va el formulario. */
 body.on-entrenar:not(.on-capture) :is(#homeList,#onboarding,#homeFree){display:none!important}
 body.on-entrenar:not(.has-moves) #routineOpen{display:none}
