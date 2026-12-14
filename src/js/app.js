@@ -300,28 +300,63 @@ function renderRoutinePanel(filter='') {
   panel.innerHTML=group('home.plans',items.filter(r=>r.planned))+group('home.recent',items.filter(r=>!r.planned));
   $$('.routine-option',panel).forEach(b=>b.onclick=()=>openRoutine(b.dataset.name));
 }
-// «Antes de empezar»: las plantillas van todas (son pocas y elegidas); de las
-// recientes, solo las primeras `max`. El resto queda en la hoja de rutina.
-function homeLists(entries, max=5) {
-  const plans=entries.filter(r=>r.planned), rest=entries.filter(r=>!r.planned);
-  return {plans, recent:rest.slice(0,max), more:rest.length>max};
+// «Te toca»: de las rutinas con 3+ sesiones, la que hace más días que no haces
+// (sin contar la de hoy ni las abandonadas hace más de 6 semanas). Empate: la
+// plantilla, después por nombre. Sin candidatas, null y la tarjeta no sale.
+const NEXT_MIN_TIMES = 3, NEXT_MAX_DAYS = 42;
+function nextRoutine(entries, today = todayKey()) {
+  const days = d => Math.round((new Date(today + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
+  return (entries || []).filter(r => r.name && r.date && (r.times || 0) >= NEXT_MIN_TIMES)
+    .map(r => ({ ...r, days: days(r.date) })).filter(r => r.days > 0 && r.days <= NEXT_MAX_DAYS)
+    .sort((a, b) => (b.days - a.days) || ((b.planned ? 1 : 0) - (a.planned ? 1 : 0)) || a.name.localeCompare(b.name))[0] || null;
 }
+// ¿Con una rep más en tu mejor serie de la última vez batirías el récord del
+// movimiento? Con carga se mide en e1RM; sin carga, en reps (como personalRecords).
+function recordInReach(name, list = sessions) {
+  const key = exKey(name); if (!key) return false;
+  const hist = [...(list || [])].filter(s => s?.date).sort((a, b) => a.date.localeCompare(b.date))
+    .flatMap(s => (s.exercises || []).filter(e => exKey(e.name) === key && e.sets?.length));
+  const last = hist.at(-1); if (!last) return false;
+  const loaded = last.sets.some(x => x.weight > 0);
+  const score = x => loaded ? (x.weight > 0 ? e1rm(x) : 0) : (x.reps || 0);
+  const best = last.sets.reduce((b, x) => score(x) > (b ? score(b) : 0) ? x : b, null); if (!best) return false;
+  const record = Math.max(0, ...hist.filter(e => e.sets.some(x => x.weight > 0) === loaded).flatMap(e => e.sets.map(score)));
+  return score({ ...best, reps: (best.reps || 0) + 1 }) > record;
+}
+const routineMoves = name => ((planFor(name)?.exercises) || lastSessionByRoutine(name)?.exercises || []).map(e => (e.name || '').trim()).filter(Boolean);
+// «Antes de empezar», debajo del póster: la tarjeta «Te toca» y chips con el
+// resto (plantillas y las 5 recientes; las demás, en «Ver todas las rutinas»).
+const HOME_RECENT = 5;
 function renderHome() {
-  const box=$('#homeList'); if(!box) return;
-  const {plans,recent,more}=homeLists(routineEntries(''));
-  const opt=r=>{ const meta=routineMeta(r);
-    return `<button type="button" class="home-opt" data-name="${escapeHtml(r.name)}"><span class="home-opt-name">${escapeHtml(r.name)}${meta?`<small>${meta}</small>`:''}</span><span class="home-go" aria-hidden="true">▸</span></button>`; };
-  const block=(key,list)=>list.length?`<p class="home-lab">${t(key)}</p><div class="home-rl">${list.map(opt).join('')}</div>`:'';
-  box.innerHTML=block('home.plans',plans)+block('home.recent',recent)
-    +(more?`<button type="button" class="home-all" id="homeAll">${t('home.all')}</button>`:'');
-  $$('.home-opt',box).forEach(b=>b.onclick=()=>openRoutine(b.dataset.name));
-  const all=$('#homeAll'); if(all) all.onclick=openRoutineSheet;
-  // Sin nada que elegir, la ayuda de primeros pasos ocupa el lugar de las listas.
-  const empty=!plans.length && !recent.length;
-  box.hidden=empty;
-  const ob=$('#onboarding'); if(ob) ob.hidden=!empty;
-  $$('#homeSeg button').forEach(b=>{ const on=b.dataset.mode===captureMode;
-    b.classList.toggle('is-active',on); b.setAttribute('aria-pressed',on); });
+  const box = $('#homeNext'); if (!box) return;
+  const entries = routineEntries(''), next = nextRoutine(entries);
+  const plans = entries.filter(r => r.planned), recent = entries.filter(r => !r.planned).slice(0, HOME_RECENT);
+  const nextKey = next?.name.toLowerCase();
+  const others = [...plans, ...recent].filter(r => r.name.toLowerCase() !== nextKey);
+  let html = '';
+  if (next) {
+    const moves = routineMoves(next.name), reach = moves.filter(m => recordInReach(m)).length, up = moves.filter(m => progressionFor(m)).length;
+    const pills = moves.slice(0, 5).map(m => `<span>${escapeHtml(m)}</span>`).join('') + (moves.length > 5 ? `<span>+${moves.length - 5}</span>` : '');
+    const hints = [reach ? t(reach === 1 ? 'home.reach1' : 'home.reach', { n: reach }) : '', up ? t(up === 1 ? 'home.up1' : 'home.up', { n: up }) : ''].filter(Boolean);
+    html += `<article class="home-next"><p class="hn-k">${t(next.days === 1 ? 'home.due1' : 'home.due', { n: next.days })}</p><h2 class="hn-name">${escapeHtml(next.name)}</h2>`
+      + (pills ? `<div class="hn-pills">${pills}</div>` : '') + (hints.length ? `<p class="hn-hint">${hints.map(h => `<span>${h}</span>`).join('')}</p>` : '')
+      + `<button type="button" class="hn-go" data-name="${escapeHtml(next.name)}">${t('home.start')} <span aria-hidden="true">›</span></button></article>`;
+  }
+  const lastCardio = [...cardio].filter(c => c.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const chip = (cls, attrs, b, s) => `<button type="button" class="home-chip${cls}" ${attrs}><b>${b}</b><span>${s}</span></button>`;
+  const chips = others.map(r => chip('', `data-name="${escapeHtml(r.name)}"`, escapeHtml(r.name), r.date ? daysAgoLabel(r.date) : t('routine.neverTrained'))).join('')
+    + chip(' is-cardio', 'data-act="cardio"', lastCardio?.activity ? escapeHtml(lastCardio.activity) : t('home.cardio'), lastCardio ? `${t('home.cardio')} · ${daysAgoLabel(lastCardio.date)}` : t('home.cardioSub'))
+    + chip(' is-free', 'data-act="free"', t('home.libre'), t('home.libreSub'));
+  html += `<h2 class="home-h">${t(next ? 'home.other' : 'home.pick')}</h2><div class="home-chips">${chips}</div>`
+    + (entries.length ? `<button type="button" class="home-all" data-act="all">${t('home.all')}</button>` : '');
+  box.innerHTML = html;
+  $$('[data-name]', box).forEach(b => b.onclick = () => openRoutine(b.dataset.name));
+  $$('[data-act]', box).forEach(b => b.onclick = () => { const a = b.dataset.act;
+    if (a === 'cardio') setCaptureMode('cardio'); else if (a === 'free') addFresh(); else openRoutineSheet(); });
+  // Sin rutinas ni cardio, la ayuda de primeros pasos ocupa el lugar de los chips.
+  box.hidden = !entries.length && !cardio.length;
+  const ob = $('#onboarding'); if (ob) ob.hidden = !!entries.length;
+  const free = $('#homeFree'); if (free) free.hidden = !box.hidden;
 }
 // Abrir una rutina carga sus movimientos, venga el plan de estar guardado o de
 // la última sesión. Un solo gesto, un solo resultado: por eso desapareció el
@@ -1580,7 +1615,7 @@ function paintDateChip() {
 }
 function paintPickedDay() {
   const d = activeSession?.date, hoy = !d || d === todayKey();
-  $$('#streakWeek .wd, #homeWeek .hh-c[data-date]').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
+  $$('#streakWeek .wd, #homeWeek .hw-c, #homeHeat .hh-c[data-date]').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
 }
 // Única puerta para cambiar el día de la captura (chip, ×, franja, semana).
 // `_datePicked` distingue un día elegido del "hoy" con que nace toda sesión:
@@ -1787,24 +1822,32 @@ function heatWeeks(dates, now = new Date()) {
 }
 const monthShort = k => new Date(k + 'T12:00').toLocaleDateString(dateLocale(), { month: 'short' }).replace('.', '');
 let homeCurve = null, homeDrawn = false, homeRO = null;
-// «Antes de empezar», arriba (renderHome pinta lo de abajo): el póster (curva de fuerza, % y racha) y el mapa de días.
+// «Antes de empezar», arriba (renderHome pinta la tarjeta y los chips): la semana
+// con la racha y el póster (curva de fuerza) en #homeWeek; el mapa de días, abajo en #homeHeat.
 function renderHomePoster() {
-  const box = $('#homeWeek'); if (!box) return;
+  const box = $('#homeWeek'), heat = $('#homeHeat'); if (!box || !heat) return;
   const dates = trainedDates();
   document.body.classList.toggle('has-poster', dates.length > 0);
-  if (!dates.length) { box.innerHTML = ''; homeCurve = null; return; }
+  if (!dates.length) { box.innerHTML = ''; heat.innerHTML = ''; homeCurve = null; return; }
   const n = weekStreak(), curve = strengthCurve(sessions);
   homeCurve = curve.points.length >= 2 ? curve : null;
   const sinceD = curve.since && new Date(curve.since + 'T12:00');
   const month = sinceD ? sinceD.toLocaleDateString(dateLocale(), sinceD.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' }) : '';
-  const unit = t(n === 1 ? 'home.week1' : 'home.weeks');
-  const streakTxt = n ? `${n} ${unit}` : t('home.cold');
   const flame = `<svg viewBox="0 0 92 112" aria-hidden="true"><defs><linearGradient id="hpFlame" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:var(--hot)"/><stop offset="1" style="stop-color:var(--gold)"/></linearGradient></defs><path fill="url(#hpFlame)" d="M46 4c6 18 30 30 30 60a30 30 0 0 1-60 0c0-14 7-22 14-28 0 12 6 19 12 19-6-14-6-34 4-51z"/></svg>`;
-  const badge = `<span class="hp-badge${n ? '' : ' is-cold'}">${flame}${n ? `<b>${n}</b><span>${unit}</span>` : `<span>${t('home.cold')}</span>`}</span>`;
+  // Semana en curso: tocar un día no futuro es anotar ese día (pickWeekDay).
+  const kindName = k => t(k === 'both' ? 'streak.both' : k === 'cardio' ? 'capture.cardio' : 'capture.strength');
+  const days = weekStrip().map(d => {
+    const pick = d.isToday ? t('streak.pickToday') : t('streak.pickDay', { date: dateWeekday(d.key) });
+    const label = escapeHtml(d.kind ? `${pick} · ${kindName(d.kind)}` : pick);
+    return `<button type="button" class="hw-c${d.kind ? ' is-' + d.kind : ''}${d.isToday ? ' is-today' : ''}" data-date="${d.key}" aria-label="${label}"${d.future ? ' disabled' : ''}><span>${d.letter}</span><i>${Number(d.key.slice(8))}</i></button>`;
+  }).join('');
+  const streak = n ? `<b>${n}</b><small>${t('home.wk')}</small>` : `<small class="is-cold">${t('home.cold')}</small>`;
+  const streakAria = n ? `${n} ${t(n === 1 ? 'home.week1' : 'home.weeks')}` : t('home.cold');
+  const week = `<div class="home-wrow"><div class="hw-ds">${days}</div><div class="hw-st" role="img" aria-label="${escapeHtml(streakAria)}">${flame}${streak}</div></div>`;
   const head = homeCurve
     ? `<span class="hp-txt"><span class="hp-big">+${curve.pct}<small> %</small></span><span class="hp-sub">${t('home.since', { m: escapeHtml(month) })}</span></span>`
     : `<span class="hp-txt"><span class="hp-sub">${t('home.noCurve')}</span></span>`;
-  const label = homeCurve ? `${t('home.posterAria', { pct: curve.pct, m: month })} · ${streakTxt}` : `${t('home.noCurve')} · ${streakTxt}`;
+  const label = homeCurve ? t('home.posterAria', { pct: curve.pct, m: month }) : t('home.noCurve');
   // Mapa: columnas = semanas, filas = lunes→domingo.
   const lifted = new Set(sessions.map(s => s.date)), moved = new Set(cardio.map(c => c.date));
   const weeks = heatWeeks(dates), tKey = todayKey(), curMon = mondayKey(new Date()), letters = t('week.days').split(' ');
@@ -1823,12 +1866,13 @@ function renderHomePoster() {
         cells += `<button type="button" class="${cls}" data-date="${k}" aria-label="${escapeHtml(lbl)}"></button>`; }
       else cells += `<i class="${cls}"></i>`; } }
   const ms = nextMilestone(n);
-  box.innerHTML = `<button type="button" class="home-poster${homeCurve ? '' : ' is-flat'}" aria-label="${escapeHtml(label)}"><svg class="hp-svg" aria-hidden="true"></svg><span class="hp-ov">${head}${badge}</span></button>`
-    + `<h2 class="home-h">${t('home.heatTitle', { n: weeks.length })}</h2>`
+  box.innerHTML = week + `<button type="button" class="home-poster${homeCurve ? '' : ' is-flat'}" aria-label="${escapeHtml(label)}"><svg class="hp-svg" aria-hidden="true"></svg><span class="hp-ov">${head}</span></button>`;
+  heat.innerHTML = `<h2 class="home-h">${t('home.heatTitle', { n: weeks.length })}</h2>`
     + `<div class="home-heat" style="--hw:${weeks.length}">${cells}</div>`
     + `<p class="hh-leg"><span><i class="is-strength"></i>${t('home.strength')}</span><span><i class="is-cardio"></i>${t('home.cardio')}</span>${ms ? `<span class="hh-ms">${t('home.milestone', { n: ms.weeks, date: escapeHtml(dateShort(ms.date)) })}</span>` : ''}</p>`;
   box.querySelector('.home-poster').onclick = () => $('.tab[data-view="progress"]')?.click();
-  $$('.home-heat button', box).forEach(b => b.onclick = () => b.dataset.day ? openDay(b.dataset.day) : pickWeekDay(b.dataset.date));
+  $$('.hw-c', box).forEach(b => b.onclick = () => { if (!b.disabled) pickWeekDay(b.dataset.date); });
+  $$('.home-heat button', heat).forEach(b => b.onclick = () => b.dataset.day ? openDay(b.dataset.day) : pickWeekDay(b.dataset.date));
   const svg = box.querySelector('.hp-svg');
   homeRO?.disconnect(); homeRO = new ResizeObserver(() => drawPoster(svg)); homeRO.observe(svg);
 }
@@ -2659,7 +2703,7 @@ renderTodayDates();
 // repintado (cambiar unidad, idioma, sincronizar) y la lista "saltaba".
 const addFresh = () => { const c = addExercise(); c.classList.add('is-new'); openOnly(c); saveDraft(); };
 $('#addExercise').onclick=addFresh; $('#emptyAddExercise').onclick=addFresh; $('#homeFree').onclick=addFresh;
-$$('#homeSeg button').forEach(b=>b.onclick=()=>setCaptureMode(b.dataset.mode)); $('#finishSession').onclick=finishSession;
+$('#finishSession').onclick=finishSession;
 $('#exampleRoutine').onclick=loadExampleRoutine;
 // Cambiar de unidad no toca el historial (siempre en kg): basta repintar, pero
 // hay que reinterpretar lo ya tecleado, que estaba en la unidad anterior.
@@ -2792,7 +2836,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  homeLists, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, beatenCount, setDeltas, isDayRecord, groupByKey, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  nextRoutine, recordInReach, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, beatenCount, setDeltas, isDayRecord, groupByKey, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
   activeMs, sessionTiming, fmtDur, durDelta, strengthCurve, nextMilestone, heatWeeks,

@@ -32,11 +32,14 @@ Decisiones de diseño que marcan el carácter del proyecto:
 ## Funcionamiento por sección
 
 ### 01 · CAPTURAR
-- **Inicio con póster:** arriba, tu curva de fuerza de borde a borde con el % que ganaste desde tu
-  primera sesión (promedio de los movimientos con carga y 3+ sesiones, mejor e1RM vs el primero) y la
-  racha en semanas; tocarlo lleva a PROGRESO. Debajo, el mapa de cada día de las últimas 22 semanas
-  (fuerza, cardio o los dos) con el próximo hito de racha; un día entrenado abre su vista y un día
-  vacío de esta semana te deja anotar en él.
+- **Inicio «Te toca»:** arriba, la semana en curso (lunes a domingo, cada día lleno si entrenaste fuerza,
+  cardio o los dos; tocar un día te deja anotar en él) con la racha en semanas. Debajo, tu curva de fuerza
+  de borde a borde con el % que ganaste desde tu primera sesión (promedio de los movimientos con carga y
+  3+ sesiones, mejor e1RM vs el primero); tocarla lleva a PROGRESO. Después, la tarjeta «Te toca»: de las
+  rutinas con 3+ sesiones y hechas hace 1 a 42 días, la que más tiempo llevas sin hacer, con sus
+  movimientos, cuántos récords quedan a una rep y cuántos están listos para subir, y «Empezar». Al lado,
+  chips para elegir otra rutina, cardio o empezar libre, y «Ver todas las rutinas». Al final, el mapa
+  de cada día de las últimas 22 semanas con el próximo hito de racha.
 - **Selector de rutina** propio: filtra al escribir y muestra dos bloques —
   **PLANTILLAS** (tus planes fijos) y **RECIENTES** (rutinas deducidas de lo que ya
   entrenaste, con hace cuánto la hiciste, cuántos movimientos tenía y cuántas veces la

@@ -853,13 +853,26 @@ function run(frameWindow) {
     });
 
     group('ANTES DE EMPEZAR');
-    test('separa plantillas de recientes y corta recientes en 5', () => {
-      const e = [{name:'A',planned:true},{name:'B',planned:false},{name:'C',planned:false},{name:'D',planned:false},{name:'E',planned:false},{name:'F',planned:false},{name:'G',planned:false}];
-      const r = w.homeLists(e, 5);
-      equal(r.plans.map(x=>x.name).join(), 'A');
-      equal(r.recent.map(x=>x.name).join(), 'B,C,D,E,F');
-      equal(r.more, true);
-      equal(w.homeLists([], 5).more, false);
+    test('nextRoutine: la de más días, con 3+ sesiones, sin la de hoy ni las de más de 42 días', () => {
+      const e = [{name:'Pecho',date:'2026-12-01',times:5},{name:'Espalda',date:'2026-12-06',times:9,planned:true},
+        {name:'Barras',date:'2026-11-20',times:2},{name:'Hombros',date:'2026-09-30',times:8},{name:'Hoy',date:'2026-12-13',times:4}];
+      const r = w.nextRoutine(e, '2026-12-13');
+      equal(r.name, 'Pecho'); equal(r.days, 12);
+      equal(w.nextRoutine(e.slice(1), '2026-12-13').name, 'Espalda');
+      equal(w.nextRoutine([{name:'X',date:'2026-12-10',times:3},{name:'A',date:'2026-12-10',times:3,planned:true}], '2026-12-13').name, 'A', 'empate: gana la plantilla');
+      equal(w.nextRoutine(e.slice(2), '2026-12-13'), null);
+      equal(w.nextRoutine([], '2026-12-13'), null);
+    });
+    test('recordInReach: una rep más bate el récord (con carga en e1RM, sin carga en reps)', () => {
+      const s = (date, name, sets) => ({date, exercises:[{name, sets}]});
+      const loaded = [s('2026-11-01','Press',[{weight:60,reps:10}]), s('2026-12-01','Press',[{weight:60,reps:9},{weight:40,reps:12}])];
+      equal(w.recordInReach('Press', loaded), false, '60×10 de récord: 60×9 +1 solo lo empata');
+      equal(w.recordInReach('Press', [loaded[1], s('2026-10-01','Press',[{weight:60,reps:9}])]), true, 'la mejor de la última es el récord: +1 lo bate');
+      const bw = [s('2026-11-01','Dips',[{weight:0,reps:12}]), s('2026-12-01','Dips',[{weight:0,reps:11},{weight:0,reps:10}])];
+      equal(w.recordInReach('Dips', bw), false);
+      bw[0].exercises[0].sets[0].reps = 11;
+      equal(w.recordInReach('Dips', bw), true);
+      equal(w.recordInReach('Nada', loaded), false, 'sin historia');
     });
     test('últimas 8 semanas: la actual al final, lunes correctos', () => {
       const r = w.weeksHistory(8, new Date('2026-12-09T12:00'));
