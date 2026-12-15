@@ -78,7 +78,10 @@
 body.dark .set-row .set-weight,body.dark .set-row .set-reps,body.dark .set-number{background:var(--bg)}
 
 /* --- Etapa 2 · cabecera fija de Entrenar, hoja de rutina y menú ⋯ --- */
-.session-head{position:sticky;z-index:20;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-34px 0 14px;padding:10px 0;background:var(--bg)}
+/* Cabecera fija de borde a borde y translúcida como la barra de abajo: lo que pasa debajo se difumina en vez de
+   cortarse en seco (antes el fondo era más angosto que la pantalla y el póster asomaba por los costados). */
+.session-head{--gut:clamp(20px,5vw,80px);position:sticky;z-index:20;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-34px calc(-1*var(--gut)) 14px;padding:10px var(--gut);background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+@media(max-width:720px){.session-head{--gut:17px}}
 .sh-left{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .sh-right{display:flex;align-items:center;gap:8px;flex:none}
 .session-head .date-slot{width:auto}
@@ -175,8 +178,16 @@ body.on-entrenar.on-capture:not(.has-moves) .home-panel{display:block;margin-bot
 body.on-entrenar.on-capture:not(.has-moves) .home-title{display:block;margin:0;font:600 clamp(24px,7vw,30px)/1.15 var(--display);letter-spacing:-.02em}
 /* La marca vuelve al inicio: isotipo naranja (sin el nombre, pedido de Seba), en la fila del ⋯; durante la sesión la cabecera es de la sesión. */
 .home-brand{display:none}
-body.on-entrenar.on-capture:not(.has-moves) .home-brand{display:flex;align-items:center;gap:10px;min-height:var(--tap);margin:0 0 2px}
-body.on-entrenar.on-capture:not(.has-moves) .session-head{align-items:flex-start}
+/* Inicio: logo y «Hoy» en una fila con el ⋯; debajo, fija con la cabecera, la semana con la racha. */
+.home-wslot{display:none}
+body.on-entrenar.on-capture:not(.has-moves) .home-brand{display:flex;align-items:center;min-height:var(--tap);margin:0}
+body.on-entrenar.on-capture:not(.has-moves) .session-head{flex-wrap:wrap;row-gap:8px}
+body.on-entrenar.on-capture:not(.has-moves) .sh-left{flex:1;flex-flow:row wrap;align-items:center;gap:2px 12px}
+body.on-entrenar.on-capture:not(.has-moves) .home-title{flex-basis:100%}
+body.on-entrenar.on-capture:not(.has-moves) .session-head .date-chip:not(.is-past){color:var(--ink);font:600 16px var(--display)}
+body.on-entrenar.on-capture:not(.has-moves) .home-wslot{display:block;flex-basis:100%}
+.home-wslot:empty{display:none!important}
+.home-wslot .home-wrow{margin-top:0;padding:6px 10px}
 .home-brand .brand-mark{flex:none;width:32px;height:32px;border-radius:9px}
 .home-brand .brand-mark svg{width:20px;height:20px}
 /* En escritorio el isotipo ya está en el riel. */

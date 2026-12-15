@@ -1615,7 +1615,7 @@ function paintDateChip() {
 }
 function paintPickedDay() {
   const d = activeSession?.date, hoy = !d || d === todayKey();
-  $$('#streakWeek .wd, #homeWeek .hw-c, #homeHeat .hh-c[data-date]').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
+  $$('#streakWeek .wd, #homeWrow .hw-c, #homeHeat .hh-c[data-date]').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
 }
 // Única puerta para cambiar el día de la captura (chip, ×, franja, semana).
 // `_datePicked` distingue un día elegido del "hoy" con que nace toda sesión:
@@ -1823,12 +1823,12 @@ function heatWeeks(dates, now = new Date()) {
 const monthShort = k => new Date(k + 'T12:00').toLocaleDateString(dateLocale(), { month: 'short' }).replace('.', '');
 let homeCurve = null, homeDrawn = false, homeRO = null;
 // «Antes de empezar», arriba (renderHome pinta la tarjeta y los chips): la semana
-// con la racha y el póster (curva de fuerza) en #homeWeek; el mapa de días, abajo en #homeHeat.
+// con la racha fija en la cabecera (#homeWrow), el póster (curva de fuerza) en #homeWeek; el mapa de días, abajo en #homeHeat.
 function renderHomePoster() {
-  const box = $('#homeWeek'), heat = $('#homeHeat'); if (!box || !heat) return;
+  const box = $('#homeWeek'), heat = $('#homeHeat'), wrow = $('#homeWrow'); if (!box || !heat || !wrow) return;
   const dates = trainedDates();
   document.body.classList.toggle('has-poster', dates.length > 0);
-  if (!dates.length) { box.innerHTML = ''; heat.innerHTML = ''; homeCurve = null; return; }
+  if (!dates.length) { box.innerHTML = ''; heat.innerHTML = ''; wrow.innerHTML = ''; homeCurve = null; return; }
   const n = weekStreak(), curve = strengthCurve(sessions);
   homeCurve = curve.points.length >= 2 ? curve : null;
   const sinceD = curve.since && new Date(curve.since + 'T12:00');
@@ -1866,12 +1866,13 @@ function renderHomePoster() {
         cells += `<button type="button" class="${cls}" data-date="${k}" aria-label="${escapeHtml(lbl)}"></button>`; }
       else cells += `<i class="${cls}"></i>`; } }
   const ms = nextMilestone(n);
-  box.innerHTML = week + `<button type="button" class="home-poster${homeCurve ? '' : ' is-flat'}" aria-label="${escapeHtml(label)}"><svg class="hp-svg" aria-hidden="true"></svg><span class="hp-ov">${head}</span></button>`;
+  wrow.innerHTML = week;
+  box.innerHTML = `<button type="button" class="home-poster${homeCurve ? '' : ' is-flat'}" aria-label="${escapeHtml(label)}"><svg class="hp-svg" aria-hidden="true"></svg><span class="hp-ov">${head}</span></button>`;
   heat.innerHTML = `<h2 class="home-h">${t('home.heatTitle', { n: weeks.length })}</h2>`
     + `<div class="home-heat" style="--hw:${weeks.length}">${cells}</div>`
     + `<p class="hh-leg"><span><i class="is-strength"></i>${t('home.strength')}</span><span><i class="is-cardio"></i>${t('home.cardio')}</span>${ms ? `<span class="hh-ms">${t('home.milestone', { n: ms.weeks, date: escapeHtml(dateShort(ms.date)) })}</span>` : ''}</p>`;
   box.querySelector('.home-poster').onclick = () => $('.tab[data-view="progress"]')?.click();
-  $$('.hw-c', box).forEach(b => b.onclick = () => { if (!b.disabled) pickWeekDay(b.dataset.date); });
+  $$('.hw-c', wrow).forEach(b => b.onclick = () => { if (!b.disabled) pickWeekDay(b.dataset.date); });
   $$('.home-heat button', heat).forEach(b => b.onclick = () => b.dataset.day ? openDay(b.dataset.day) : pickWeekDay(b.dataset.date));
   const svg = box.querySelector('.hp-svg');
   homeRO?.disconnect(); homeRO = new ResizeObserver(() => drawPoster(svg)); homeRO.observe(svg);
