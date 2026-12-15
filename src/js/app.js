@@ -2435,7 +2435,7 @@ const navLabel = e => !e ? t('tabs.' + (nav.cur.tab === 'progress' ? 'progress' 
 // que puede pasar al largo de la pila si se quitaron vistas que ya no existen).
 const navDepth = () => history.state?.nav || 0;
 // ¿La vista sigue existiendo? (borraste el día o el movimiento, o la edición se cerró)
-const navOk = e => e.edit ? !!editingSession && editingSession.id === e.edit : (!e.day || dayHas(e.day)) && (!e.mv || !!moveName(e.mv));
+const navOk = e => e.cedit ? editingCardioId === e.cedit : e.edit ? !!editingSession && editingSession.id === e.edit : (!e.day || dayHas(e.day)) && (!e.mv || !!moveName(e.mv));
 function navGo(next) { nav.cur.y = scrollY; nav.stack.push(nav.cur); nav.cur = next; history.pushState({nav: navDepth() + 1}, ''); navShow(); }
 function navBack() { if (nav.stack.length) history.back(); else { nav.cur = {tab: nav.cur.tab}; navShow(); } }
 // Vuelve una vista sin esperar al popstate (lo usa salir de la edición).
@@ -2446,16 +2446,29 @@ function navShow() {
   while (!navOk(nav.cur) && nav.stack.length) nav.cur = nav.stack.pop();
   if (!navOk(nav.cur)) nav.cur = {tab: nav.cur.tab};
   const c = nav.cur; progressKey = c.mv || null;
-  if (c.edit) {
+  if (c.cedit) { setCaptureMode('cardio'); showTab('session'); }
+  else if (c.edit) {
     $$('.view').forEach(v => v.classList.toggle('active', v.id === 'editView'));
     $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === c.tab)); syncChrome();
   } else {
     showTab(c.tab);
     if (c.tab === 'history') renderHistory(); else if (c.tab === 'progress') populateProgress(); else if (c.tab === 'records') renderPRs();
   }
-  const h = c.edit ? $('#editTitle') : c.day ? $('#dayDetail .dd-title') : c.mv ? $('#progressDetail .pg-title') : $(`#${c.tab}View h2`);
+  const h = c.cedit ? $('#cardioFormTitle') : c.edit ? $('#editTitle') : c.day ? $('#dayDetail .dd-title') : c.mv ? $('#progressDetail .pg-title') : $(`#${c.tab}View h2`);
   if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
-  window.scrollTo({top: c.y || 0, behavior: 'instant'});
+  if (c.cedit) scrollToCardioForm(); else window.scrollTo({top: c.y || 0, behavior: 'instant'});
+}
+// Editar una salida de cardio es una vista más de la pila, como editar una sesión:
+// guardar, cancelar o el «atrás» del teléfono vuelven a donde estabas (el día, la lista)
+// y al modo que tenía el inicio.
+function openCardioEdit(id) {
+  if (nav.cur.cedit) { nav.cur.cedit = id; return navShow(); }
+  navGo({tab: 'session', cedit: id, mode: captureMode});
+}
+function closeCardioEdit() {
+  const c = nav.cur; resetCardioForm();
+  if (!c.cedit) return;
+  setCaptureMode(c.mode); navPopNow();
 }
 // Tocar una pestaña: la pila se vacía y sus entradas salen del historial.
 function navReset(tab) { if (navDepth()) { navSkipPop++; history.go(-navDepth()); } nav.stack = []; nav.cur = {tab}; progressKey = null; }
@@ -2473,6 +2486,7 @@ addEventListener('popstate', async () => {
   // Pila vacía pero la entrada es nuestra (recarga, vistas quitadas): salta las
   // sobrantes de una vez. Solo con state.nav, así nunca sale de la app.
   if (!nav.stack.length) { if (navDepth()) { navSkipPop++; history.go(-navDepth()); } return; }
+  if (nav.cur.cedit) { const m = nav.cur.mode; resetCardioForm(); setCaptureMode(m); }
   // «Atrás» con el editor abierto = cancelar; con cambios, pregunta y si dices que no, se queda.
   if (nav.cur.edit && editingSession) {
     if (editSnapshot() !== editBaseline && !(await showConfirm(t('session.discardEdit'), {danger: true, okText: t('session.discardEditOk')}))) { history.pushState({nav: navDepth() + 1}, ''); return; }
@@ -2847,4 +2861,5 @@ window.LOADOUT_TEST = {
   activeMs, sessionTiming, fmtDur, durDelta, strengthCurve, nextMilestone, heatWeeks,
   getTemplates: () => templates, setTemplates: v => { templates = v; },
   getDeleted: () => deletedIds, setDeleted: v => { deletedIds = v; },
+  navCur: () => nav.cur,
 };

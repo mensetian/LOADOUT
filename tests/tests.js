@@ -944,6 +944,24 @@ function run(frameWindow) {
         equal(w.getCardio().find(c => c.id === 'v').rpe, 7, 'editar sin tocar el esfuerzo guarda el 7');
       } finally { P.setItem = setItem; frameWindow.driveAutoSync = sync; frameWindow.resetCardioForm(); frameWindow.setCaptureMode('strength'); }
     });
+    test('editar una salida es una vista aparte: guardar o cancelar vuelve a donde estabas', () => {
+      const doc = frameWindow.document, P = frameWindow.Storage.prototype, setItem = P.setItem, sync = frameWindow.driveAutoSync;
+      P.setItem = () => {}; frameWindow.driveAutoSync = undefined;
+      try {
+        w.setCardio([{ id: 'v', date: '2026-07-01', activity: 'Patineta', minutes: 90, rpe: 7, note: '', updatedAt: '' }]);
+        const from = w.navCur();
+        frameWindow.editCardio('v');
+        equal(w.navCur().cedit, 'v', 'la edición se apila');
+        equal(doc.querySelector('#cardioFormTitle').textContent, frameWindow.t('cardio.editing'));
+        doc.querySelector('#cardioMinutes').value = '95'; frameWindow.saveCardioEntry();
+        equal(w.getCardio().find(c => c.id === 'v').minutes, 95, 'se guardó');
+        assert(!w.navCur().cedit, 'guardar sale de la edición');
+        equal(w.navCur().tab, from.tab, 'vuelve a la vista de origen');
+        frameWindow.editCardio('v'); doc.querySelector('#cardioCancel').click();
+        assert(!w.navCur().cedit, 'cancelar también sale'); equal(doc.querySelector('#cardioFormTitle').textContent, frameWindow.t('cardio.new'));
+        equal(w.getCardio().find(c => c.id === 'v').minutes, 95, 'cancelar no toca la salida');
+      } finally { P.setItem = setItem; frameWindow.driveAutoSync = sync; frameWindow.resetCardioForm(); frameWindow.setCaptureMode('strength'); }
+    });
     test('próximo hito de racha y su domingo', () => {
       const now = new Date('2026-12-13T10:00'); // domingo
       equal(JSON.stringify(w.nextMilestone(22, now)), JSON.stringify({ weeks: 26, date: '2027-01-10' }));

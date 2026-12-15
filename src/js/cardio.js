@@ -179,10 +179,10 @@ async function saveCardioEntry() {
   const index = cardio.findIndex(c => c.id === entry.id);
   if (index >= 0) cardio[index] = entry; else cardio.push(entry);
   saveCardio();
-  resetCardioForm();
+  if (wasEditing) closeCardioEdit(); else resetCardioForm();
   updateDashboard();
   window.driveAutoSync?.();
-  if (wasEditing) showToast(t('cardio.saved', { activity, n: minutes }));
+  if (wasEditing) { showToast(t('cardio.saved', { activity, n: minutes })); flashCardio(entry.id); }
   else { showToast(t('cardio.savedFun', { activity: activity.toLocaleLowerCase(dateLocale()), n: minutes })); cardioConfetti(document.querySelector('#cardioSave')); }
 }
 
@@ -196,12 +196,18 @@ function editCardio(id) {
   document.querySelector('#cardioMinutes').value = c.minutes || '';
   document.querySelector('#cardioNote').value = c.note || '';
   document.querySelector('#cardioDate').value = c.date || todayKey();
-  // Editar se pide desde el LOG, así que hay que llevar al usuario al
-  // capturador: si no, el formulario se rellena en una pestaña que no ve.
-  document.querySelector('.tab[data-view="session"]')?.click();
-  setCaptureMode('cardio');
   renderCardioForm();
-  document.querySelector('#cardioPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // Se pide desde Calendario o desde la lista: se abre como vista propia (openCardioEdit
+  // en app.js) y guardar o cancelar vuelve a donde estabas.
+  openCardioEdit(c.id);
+}
+
+// El formulario es alto: se muestra desde su título, justo debajo de la cabecera fija
+// (centrarlo dejaba el título escondido detrás de ella).
+function scrollToCardioForm() {
+  const panel = document.querySelector('#cardioPanel'), head = document.querySelector('#sessionHead');
+  const top = panel.getBoundingClientRect().top + window.scrollY - (head?.offsetHeight || 0) - 8;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
 }
 
 async function deleteCardio(id) {
@@ -211,7 +217,7 @@ async function deleteCardio(id) {
   window.markDeleted?.(id); // deja constancia para que la fusión no la reviva
   cardio = cardio.filter(x => x.id !== id);
   saveCardio();
-  if (editingCardioId === id) resetCardioForm();
+  if (editingCardioId === id) closeCardioEdit();
   updateDashboard();
   window.driveAutoSync?.();
 }
@@ -401,7 +407,7 @@ cardioActivityInput.onfocus = renderActivityAc;
 cardioActivityInput.onblur = () => setTimeout(closeActivityAc, 150);
 cardioActivityInput.onkeydown = e => { if (e.key === 'Escape') closeActivityAc(); };
 document.querySelector('#cardioSave').onclick = saveCardioEntry;
-document.querySelector('#cardioCancel').onclick = resetCardioForm;
+document.querySelector('#cardioCancel').onclick = () => closeCardioEdit(); // vive en app.js, que carga después
 
 // Minutos: − / + de a 10 (mínimo 5); escribir a mano también repinta el botón.
 const stepMinutes = d => { const f = document.querySelector('#cardioMinutes'); f.value = Math.max(5, Math.round(num(f.value) || 0) + d); paintCardioLive(); };
@@ -425,3 +431,10 @@ document.querySelector('#cardioNote').oninput = paintCardioMore;
     const b = e.target.closest('[data-mode]'); if (b) setCaptureMode(b.dataset.mode);
   });
 })();
+
+// Al volver de editar, la salida cambiada destella en la lista donde la tocaste.
+function flashCardio(id) {
+  document.querySelectorAll(`[data-cardio="${CSS.escape(id)}"]`).forEach(el => {
+    el.classList.remove('is-flash'); void el.offsetWidth; el.classList.add('is-flash');
+  });
+}
