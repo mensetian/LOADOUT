@@ -174,26 +174,72 @@ body.has-restbar .app-shell{padding-bottom:calc(var(--botnav) + var(--safe-b) + 
 
 /* --- Etapa 3 · Antes de empezar: el estado vacío de Entrenar (fuerza y cardio) --- */
 .home-panel,.home-title{display:none}
-body.on-entrenar.on-capture:not(.has-moves) .home-panel{display:block;margin-bottom:18px}
-body.on-entrenar.on-capture:not(.has-moves) .home-title{display:block;margin:0;font:600 clamp(24px,7vw,30px)/1.15 var(--display);letter-spacing:-.02em}
+body.on-home .home-panel{display:block;margin-bottom:18px}
+body.on-home .home-title{display:block;margin:0;font:600 clamp(24px,7vw,30px)/1.15 var(--display);letter-spacing:-.02em}
 /* La marca vuelve al inicio: isotipo naranja (sin el nombre, pedido de Seba), en la fila del ⋯; durante la sesión la cabecera es de la sesión. */
 .home-brand{display:none}
 /* Inicio: logo y «Hoy» en una fila con el ⋯; debajo, fija con la cabecera, la semana con la racha. */
 .home-wslot{display:none}
-body.on-entrenar.on-capture:not(.has-moves) .home-brand{display:flex;align-items:center;min-height:var(--tap);margin:0}
-body.on-entrenar.on-capture:not(.has-moves) .session-head{flex-wrap:wrap;row-gap:8px}
-body.on-entrenar.on-capture:not(.has-moves) .sh-left{flex:1;flex-flow:row wrap;align-items:center;gap:2px 12px}
-body.on-entrenar.on-capture:not(.has-moves) .home-title{flex-basis:100%}
-body.on-entrenar.on-capture:not(.has-moves) .session-head .date-chip:not(.is-past){color:var(--ink);font:600 16px var(--display)}
-body.on-entrenar.on-capture:not(.has-moves) .home-wslot{display:block;flex-basis:100%}
+body.on-home .home-brand{display:flex;align-items:center;min-height:var(--tap);margin:0}
+body.on-home .session-head{flex-wrap:wrap;row-gap:8px}
+body.on-home .sh-left{flex:1;flex-flow:row wrap;align-items:center;gap:2px 12px}
+body.on-home .home-title{flex-basis:100%}
+body.on-home .session-head .date-chip:not(.is-past){color:var(--ink);font:600 16px var(--display)}
+body.on-home .home-wslot{display:block;flex-basis:100%}
 .home-wslot:empty{display:none!important}
 .home-wslot .home-wrow{margin-top:0;padding:6px 10px}
 .home-brand .brand-mark{flex:none;width:32px;height:32px;border-radius:9px}
 .home-brand .brand-mark svg{width:20px;height:20px}
 /* En escritorio el isotipo ya está en el riel. */
-@media(min-width:1024px){body.on-entrenar.on-capture:not(.has-moves) .home-brand{display:none}}
-/* En cardio la lista de rutinas y «Empezar sin rutina» son de fuerza: abajo va el formulario. */
-body.on-entrenar:not(.on-capture) :is(#homeList,#onboarding,#homeFree){display:none!important}
+@media(min-width:1024px){body.on-home .home-brand{display:none}}
+/* Lo de fuerza del inicio solo en Fuerza; en Cardio van su póster, el anotador y sus listas. */
+body.is-cardio :is(#homeWeek,#homeNext,#onboarding,#homeFree,.home-title){display:none!important}
+.home-cpost,#cardioLists,.home-tail{display:none}
+body.on-home .home-tail{display:block}
+body.on-home.is-cardio :is(.home-cpost,#cardioLists){display:block}
+/* Interruptor «Fuerza | Cardio»: fijo en la cabecera del inicio; la pastilla se desliza con rebote. */
+.mode-switch{display:none}
+body.on-home .mode-switch{position:relative;display:grid;grid-template-columns:1fr 1fr;flex-basis:100%;padding:4px;border-radius:999px;background:var(--panel);touch-action:pan-y;user-select:none}
+.mode-switch button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap);border:0;border-radius:999px;background:none;color:var(--muted);font:700 15px var(--display);cursor:pointer;transition:color .25s}
+.mode-switch button[aria-pressed="true"]{color:var(--on-hot)}
+.mode-switch svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.ms-pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;background:var(--hot);transition:transform .45s cubic-bezier(.34,1.56,.64,1),background-color .3s}
+body.is-cardio .ms-pill{transform:translateX(100%);background:var(--ok)}
+/* Inicio de cardio: verde. */
+.home-poster.is-cardio{cursor:default}.home-poster.is-cardio .hp-big{color:var(--ok)}
+.hc-empty{margin:12px 0 0;padding:18px 20px;border-radius:20px;background:var(--panel);font:600 16px/1.4 var(--display)}
+body.on-home .cardio-panel{padding-top:12px}
+.cf-block{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+.cf-chips,.cf-quick{display:flex;flex-wrap:wrap;gap:8px}
+.cf-chip,.cf-q{min-height:var(--tap);padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:600 15px var(--display);cursor:pointer}
+.cf-q{flex:1;padding:0 8px}
+.cf-chip[aria-pressed="true"],.cf-q[aria-pressed="true"]{border-color:var(--ok);background:var(--ok);color:var(--on-hot)}
+.cf-other input{width:100%;min-height:50px;padding:11px 13px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:16px var(--display)}
+.cf-other input:focus{border-color:var(--ok);outline:none}
+.cf-min{display:flex;align-items:center;gap:10px}
+.cf-step{flex:none;width:56px;height:56px;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);font:600 26px var(--display);cursor:pointer}
+.cf-numwrap{flex:1;display:flex;align-items:baseline;justify-content:center;gap:6px;color:var(--muted);font:600 18px var(--display)}
+.cf-num{width:3.2ch;padding:0;border:0;background:none;color:var(--ok);font:700 52px/1 var(--display);text-align:right;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+.cf-num::-webkit-inner-spin-button,.cf-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.cf-num:focus{outline:none;border-bottom:2px solid var(--ok)}
+.rpe-bars{display:flex;align-items:flex-end;gap:8px;height:64px}
+.rpe-bar{flex:1;display:flex;align-items:flex-end;height:100%;min-height:var(--tap);padding:0;border:0;background:none;cursor:pointer}
+.rpe-bar i{display:block;width:100%;height:calc(28% + var(--i) * 18%);border-radius:8px;background:var(--panel2);transition:background-color .2s}
+.rpe-bar.is-on i{background:var(--ok)}
+.cf-more{margin-bottom:4px}
+.cf-more summary{display:flex;align-items:center;min-height:var(--tap);color:var(--muted);font:600 15px var(--display);cursor:pointer;list-style:none}
+.cf-more summary::-webkit-details-marker{display:none}
+.cf-more[open] summary{color:var(--ink)}
+.cf-more .cardio-field{margin-top:10px}
+body.is-cardio .cf-save{background:var(--ok);border-color:var(--ok);color:var(--on-hot)}
+.cm-bars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:150px;padding:14px;border-radius:20px;background:var(--panel)}
+.cm-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
+.cm-col b{font:700 14px var(--display);color:var(--ink)}
+.cm-col i{display:block;width:70%;height:calc(var(--h) * 80px);min-height:3px;border-radius:6px 6px 2px 2px;background:var(--ok)}
+.cm-col span{color:var(--muted);font:13px var(--display)}
+.cm-last .history-session.is-cardio{box-shadow:inset 3px 0 0 var(--ok)}
+.confetti{position:fixed;z-index:90;width:8px;height:12px;border-radius:2px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.ms-pill,.mode-switch button,.rpe-bar i{transition:none}}
 body.on-entrenar:not(.has-moves) #routineOpen{display:none}
 #sessionEmpty{display:none!important}
 body:not(.has-moves) #addExercise{display:none}

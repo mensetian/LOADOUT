@@ -38,8 +38,11 @@ Decisiones de diseño que marcan el carácter del proyecto:
   3+ sesiones, mejor e1RM vs el primero); tocarla lleva a PROGRESO. Después, la tarjeta «Te toca»: de las
   rutinas con 3+ sesiones y hechas hace 1 a 42 días, la que más tiempo llevas sin hacer, con sus
   movimientos, cuántos récords quedan a una rep y cuántos están listos para subir, y «Empezar». Al lado,
-  chips para elegir otra rutina, cardio o empezar libre, y «Ver todas las rutinas». Al final, el mapa
-  de cada día de las últimas 22 semanas con el próximo hito de racha.
+  chips para elegir otra rutina o empezar libre, y «Ver todas las rutinas». Al final, el mapa
+  de cada día de las últimas 22 semanas con el próximo hito de racha. Bajo la semana, un interruptor
+  «Fuerza | Cardio» (se toca o se desliza) cambia a un inicio de cardio en verde: horas totales con su
+  curva, un anotador de pocos toques (actividad, minutos, esfuerzo en 5 barras), salidas por mes y las 5
+  últimas.
 - **Selector de rutina** propio: filtra al escribir y muestra dos bloques —
   **PLANTILLAS** (tus planes fijos) y **RECIENTES** (rutinas deducidas de lo que ya
   entrenaste, con hace cuánto la hiciste, cuántos movimientos tenía y cuántas veces la

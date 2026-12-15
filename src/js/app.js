@@ -342,19 +342,17 @@ function renderHome() {
       + (pills ? `<div class="hn-pills">${pills}</div>` : '') + (hints.length ? `<p class="hn-hint">${hints.map(h => `<span>${h}</span>`).join('')}</p>` : '')
       + `<button type="button" class="hn-go" data-name="${escapeHtml(next.name)}">${t('home.start')} <span aria-hidden="true">›</span></button></article>`;
   }
-  const lastCardio = [...cardio].filter(c => c.date).sort((a, b) => b.date.localeCompare(a.date))[0];
   const chip = (cls, attrs, b, s) => `<button type="button" class="home-chip${cls}" ${attrs}><b>${b}</b><span>${s}</span></button>`;
   const chips = others.map(r => chip('', `data-name="${escapeHtml(r.name)}"`, escapeHtml(r.name), r.date ? daysAgoLabel(r.date) : t('routine.neverTrained'))).join('')
-    + chip(' is-cardio', 'data-act="cardio"', lastCardio?.activity ? escapeHtml(lastCardio.activity) : t('home.cardio'), lastCardio ? `${t('home.cardio')} · ${daysAgoLabel(lastCardio.date)}` : t('home.cardioSub'))
     + chip(' is-free', 'data-act="free"', t('home.libre'), t('home.libreSub'));
   html += `<h2 class="home-h">${t(next ? 'home.other' : 'home.pick')}</h2><div class="home-chips">${chips}</div>`
     + (entries.length ? `<button type="button" class="home-all" data-act="all">${t('home.all')}</button>` : '');
   box.innerHTML = html;
   $$('[data-name]', box).forEach(b => b.onclick = () => openRoutine(b.dataset.name));
   $$('[data-act]', box).forEach(b => b.onclick = () => { const a = b.dataset.act;
-    if (a === 'cardio') setCaptureMode('cardio'); else if (a === 'free') addFresh(); else openRoutineSheet(); });
-  // Sin rutinas ni cardio, la ayuda de primeros pasos ocupa el lugar de los chips.
-  box.hidden = !entries.length && !cardio.length;
+    if (a === 'free') addFresh(); else openRoutineSheet(); });
+  // Sin rutinas, la ayuda de primeros pasos ocupa el lugar de los chips (el cardio va por el interruptor).
+  box.hidden = !entries.length;
   const ob = $('#onboarding'); if (ob) ob.hidden = !!entries.length;
   const free = $('#homeFree'); if (free) free.hidden = !box.hidden;
 }
@@ -416,7 +414,8 @@ function paintRoutineHead() {
   el.textContent = cardio ? t('head.cardio') : (name || t('head.pickRoutine'));
   // En cardio no hay rutina que elegir: el título queda quieto y al lado va la vuelta a fuerza.
   $('#routineOpen').disabled=cardio; $('#routineOpenArrow').hidden=cardio;
-  $('#backStrength').hidden=!cardio; $('#moreCardio').hidden=cardio; $('#moreSaveRoutine').hidden=cardio;
+  // «Volver a fuerza» solo con una sesión de fuerza a medias; en el inicio manda el interruptor.
+  $('#backStrength').hidden=!(cardio && cards().length); $('#moreCardio').hidden=cardio; $('#moreSaveRoutine').hidden=cardio;
 }
 // Cuenta de la cabecera: filas de todas las tarjetas, las que ya tienen reps y
 // el tonelaje tecleado (en la unidad que se ve, como el resumen en vivo).
@@ -436,6 +435,9 @@ function syncChrome() {
   document.body.classList.toggle('on-capture', onSession && captureMode!=='cardio' && !editingSession);
   document.body.classList.toggle('has-moves', cards().length>0);
   document.body.classList.toggle('on-entrenar', onSession && !editingSession);
+  // Inicio: Entrenar sin movimientos, en fuerza o en cardio; is-cardio tiñe y cambia el contenido.
+  document.body.classList.toggle('on-home', onSession && !editingSession && !cards().length);
+  document.body.classList.toggle('is-cardio', captureMode==='cardio');
   if(!cards().length) renderHome();
   // La barra de abajo: en Entrenar fuerza con movimientos, o donde sea si corre un descanso.
   const running=document.body.classList.contains('rest-running');
@@ -1879,23 +1881,25 @@ function renderHomePoster() {
 }
 // Se dibuja al ancho real; el ResizeObserver lo redibuja al girar o al hacerse
 // visible (con el panel oculto mide 0 y no dibuja nada).
-function drawPoster(svg) {
+// El de cardio usa la misma técnica con sus minutos acumulados (o = {val:'min', cardio:true}).
+function drawPoster(svg, curve = homeCurve, o = {}) {
   const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
-  if (!homeCurve) { svg.innerHTML = ''; return; }
-  const pts = homeCurve.points, t0 = new Date(pts[0].date + 'T12:00').getTime(), t1 = new Date(pts.at(-1).date + 'T12:00').getTime();
-  const top = Math.max(1, ...pts.map(p => p.pct));
+  if (!curve) { svg.innerHTML = ''; return; }
+  const val = o.val || 'pct', col = o.cardio ? 'ok' : 'hot';
+  const pts = curve.points, t0 = new Date(pts[0].date + 'T12:00').getTime(), t1 = new Date(pts.at(-1).date + 'T12:00').getTime();
+  const top = Math.max(1, ...pts.map(p => p[val]));
   const X = d => 6 + (new Date(d + 'T12:00').getTime() - t0) / Math.max(1, t1 - t0) * (W - 24), Y = v => H - 26 - v / top * (H - 26 - 150);
-  const xy = pts.map(p => [X(p.date), Y(p.pct)]), last = xy.at(-1);
+  const xy = pts.map(p => [X(p.date), Y(p[val])]), last = xy.at(-1);
   const line = 'M' + xy.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
   let months = '';
   const d = new Date(t0); d.setDate(1); d.setMonth(d.getMonth() + 1);
   for (; d.getTime() <= t1; d.setMonth(d.getMonth() + 1)) { const x = X(keyOf(d)); if (x > 20 && x < W - 20) months += `<text x="${x.toFixed(1)}" y="${H - 6}" text-anchor="middle">${escapeHtml(monthShort(keyOf(d)))}</text>`; }
-  const anim = !homeDrawn && !reducedMotion(); homeDrawn = true;
+  const anim = !(o.cardio ? cardioDrawn : homeDrawn) && !reducedMotion(); if (o.cardio) cardioDrawn = true; else homeDrawn = true;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = `<defs><linearGradient id="hpArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hot);stop-opacity:.75"/><stop offset="1" style="stop-color:var(--hot);stop-opacity:.08"/></linearGradient></defs>`
-    + `<path d="${line} L${last[0].toFixed(1)} ${H} L${xy[0][0].toFixed(1)} ${H}Z" fill="url(#hpArea)"/>`
-    + `<path class="hp-line${anim ? ' is-anim' : ''}" d="${line}" pathLength="1" fill="none" stroke="var(--hot2)" stroke-width="3.5" stroke-linejoin="round"/>`
-    + `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="7" fill="var(--gold)" stroke="var(--bg)" stroke-width="3"/>${months}`;
+  svg.innerHTML = `<defs><linearGradient id="hpArea-${col}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--${col});stop-opacity:.75"/><stop offset="1" style="stop-color:var(--${col});stop-opacity:.08"/></linearGradient></defs>`
+    + `<path d="${line} L${last[0].toFixed(1)} ${H} L${xy[0][0].toFixed(1)} ${H}Z" fill="url(#hpArea-${col})"/>`
+    + `<path class="hp-line${anim ? ' is-anim' : ''}" d="${line}" pathLength="1" fill="none" stroke="var(--${o.cardio ? 'ok' : 'hot2'})" stroke-width="3.5" stroke-linejoin="round"/>`
+    + `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="7" fill="var(--${o.cardio ? 'ok' : 'gold'})" stroke="var(--bg)" stroke-width="3"/>${months}`;
 }
 // Tonelaje de los últimos 7 días y variación vs los 7 días previos.
 function volumeDelta() {
@@ -2725,9 +2729,9 @@ $('#pastBannerReset').onclick=()=>setSessionDate(todayKey());
 function pickWeekDay(key) {
   if (!key || editingSession) return;
   $('.tab[data-view="session"]')?.click();
-  if (captureMode === 'cardio') $('#cardioDate').value = key;
+  if (captureMode === 'cardio') { $('#cardioDate').value = key; paintCardioMore(); }
   else setSessionDate(key);
-  const chip = captureMode === 'cardio' ? $('#cardioDate') : $('#sessionDateChip');
+  const chip = captureMode === 'cardio' ? $('#cardioMore summary') : $('#sessionDateChip');
   if (key !== todayKey()) { chip?.classList.remove('is-flash'); void chip?.offsetWidth; chip?.classList.add('is-flash'); }
   window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
 }

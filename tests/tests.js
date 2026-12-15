@@ -915,6 +915,35 @@ function run(frameWindow) {
       equal(w.lastMinutesFor(list, 'patineta'), 90); equal(w.lastMinutesFor([], 'x'), 60);
       equal(w.rpeBand(7), 4); equal(w.rpeBand(0), 0);
     });
+    test('interruptor: sin movimientos, cardio deja el cuerpo en on-home e is-cardio', () => {
+      const body = frameWindow.document.body, doc = frameWindow.document;
+      if (doc.querySelectorAll('#exerciseList > *').length) return; // con movimientos cargados no es el inicio
+      frameWindow.setCaptureMode('cardio');
+      try { assert(body.classList.contains('on-home') && body.classList.contains('is-cardio'), 'on-home + is-cardio');
+        equal(doc.querySelector('#modeSwitch [data-mode="cardio"]').getAttribute('aria-pressed'), 'true');
+        assert(doc.querySelector('#backStrength').hidden, 'sin fuerza a medias no hay «Volver a fuerza»'); }
+      finally { frameWindow.setCaptureMode('strength'); }
+      assert(!body.classList.contains('is-cardio'), 'fuerza quita is-cardio');
+    });
+    test('anotador: guardar una salida deja actividad, minutos y esfuerzo, y repinta las listas', () => {
+      const doc = frameWindow.document, P = frameWindow.Storage.prototype, setItem = P.setItem, sync = frameWindow.driveAutoSync;
+      P.setItem = () => {}; frameWindow.driveAutoSync = undefined;  // nada se escribe en el localStorage real
+      try {
+        w.setCardio([{ id: 'v', date: '2026-07-01', activity: 'Patineta', minutes: 90, rpe: 7, note: '', updatedAt: '' }]);
+        frameWindow.resetCardioForm();
+        equal(doc.querySelector('#cardioActivity').value, 'Patineta', 'arranca en la más usada');
+        equal(doc.querySelector('#cardioMinutes').value, '90', 'con los minutos de su última salida');
+        doc.querySelector('#cardioMinutes').value = '60';
+        doc.querySelectorAll('#cardioRpe .rpe-bar')[2].click();
+        frameWindow.saveCardioEntry();
+        const e = w.getCardio().find(c => c.id !== 'v');
+        equal(e.activity, 'Patineta'); equal(e.minutes, 60); equal(e.rpe, 6);
+        assert(doc.querySelectorAll('#cardioLists .history-session').length === 2, 'las dos salidas en la lista');
+        frameWindow.editCardio('v');
+        doc.querySelector('#cardioMinutes').value = '95'; frameWindow.saveCardioEntry();
+        equal(w.getCardio().find(c => c.id === 'v').rpe, 7, 'editar sin tocar el esfuerzo guarda el 7');
+      } finally { P.setItem = setItem; frameWindow.driveAutoSync = sync; frameWindow.resetCardioForm(); frameWindow.setCaptureMode('strength'); }
+    });
     test('próximo hito de racha y su domingo', () => {
       const now = new Date('2026-12-13T10:00'); // domingo
       equal(JSON.stringify(w.nextMilestone(22, now)), JSON.stringify({ weeks: 26, date: '2027-01-10' }));
