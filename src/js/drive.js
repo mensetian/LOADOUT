@@ -477,7 +477,7 @@ document.querySelector('#connChip').onclick = () => {
 };
 initDrive();
 // La fusión vive aquí, pero se prueba desde tests/index.html (ver app.js).
-window.LOADOUT_TEST = { ...window.LOADOUT_TEST, mergeSessions, mergeCardio, cardioStats,
+window.LOADOUT_TEST = { ...window.LOADOUT_TEST, mergeSessions, mergeCardio, cardioStats, cardioCurve, cardioMonths, topActivities, lastMinutesFor, rpeBand,
   getCardio: () => cardio, setCardio: v => { cardio = v; } };
 const prevOnLangChange = window.onLangChange;
 window.onLangChange = () => { prevOnLangChange?.(); updateConnChip(lastChipKind); renderBackupStatus?.(); renderBackupAlert?.(); };

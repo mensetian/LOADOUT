@@ -898,6 +898,23 @@ function run(frameWindow) {
       const e = w.strengthCurve([]); equal(e.points.length, 0); equal(e.pct, null);
       equal(w.strengthCurve([S('2026-01-01', [['Remo', [[50,5]]]]), S('2026-01-02', [['Remo', [[55,5]]]])]).points.length, 0);
     });
+    group('CARDIO EN EL INICIO');
+    test('curva de cardio: minutos acumulados por fecha, sin fecha o sin minutos no cuenta', () => {
+      const c = w.cardioCurve([{date:'2026-07-27',minutes:90},{date:'2026-07-28',minutes:80},{date:'2026-07-28',minutes:30},{date:'',minutes:20}]);
+      equal(c.points.map(p => p.min).join(), '90,200'); equal(c.minutes, 200); equal(c.count, 3); equal(c.since, '2026-07-27');
+      const e = w.cardioCurve([]); equal(e.points.length, 0); equal(e.since, null);
+    });
+    test('salidas por mes: últimos 6 con ceros', () => {
+      const r = w.cardioMonths([{date:'2026-12-12'},{date:'2026-11-19'},{date:'2026-10-23'},{date:'2026-10-17'}], 6, new Date('2026-12-14T12:00'));
+      equal(r.map(m => m.month + ':' + m.count).join(), '2026-07:0,2026-08:0,2026-09:0,2026-10:2,2026-11:1,2026-12:1');
+    });
+    test('actividades más usadas, minutos de la última y bandas de esfuerzo', () => {
+      const list = [{date:'2026-10-01',activity:'Patineta',minutes:60},{date:'2026-10-05',activity:'patineta',minutes:75},{date:'2026-10-09',activity:'Patineta',minutes:90},
+        {date:'2026-12-01',activity:'Skateboarding',minutes:30},{date:'2026-11-01',activity:'Yoga',minutes:40}];
+      equal(w.topActivities(list, 3).join(), 'Patineta,Skateboarding,Yoga');
+      equal(w.lastMinutesFor(list, 'patineta'), 90); equal(w.lastMinutesFor([], 'x'), 60);
+      equal(w.rpeBand(7), 4); equal(w.rpeBand(0), 0);
+    });
     test('próximo hito de racha y su domingo', () => {
       const now = new Date('2026-12-13T10:00'); // domingo
       equal(JSON.stringify(w.nextMilestone(22, now)), JSON.stringify({ weeks: 26, date: '2027-01-10' }));

@@ -209,6 +209,44 @@ function topCardioActivity() {
   return best ? { name: label.get(best), minutes: top } : null;
 }
 
+// --- Inicio de cardio: funciones puras (probadas en tests.js) ---------------
+// Minutos acumulados por fecha ascendente; varias salidas el mismo día suman en un punto.
+function cardioCurve(list) {
+  const byDate = new Map(); let count = 0;
+  for (const c of list || []) { const m = Number(c?.minutes) || 0; if (!c?.date || !(m > 0)) continue;
+    byDate.set(c.date, (byDate.get(c.date) || 0) + m); count++; }
+  const dates = [...byDate.keys()].sort(); let acc = 0;
+  const points = dates.map(date => ({ date, min: (acc += byDate.get(date)) }));
+  return { points, minutes: acc, count, since: dates[0] || null };
+}
+// Salidas por mes: los últimos n meses hasta el de now, con 0 donde no hubo.
+function cardioMonths(list, n = 6, now = new Date()) {
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push({ month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, count: 0 }); }
+  const idx = new Map(out.map((o, i) => [o.month, i]));
+  for (const c of list || []) { const i = idx.get((c?.date || '').slice(0, 7)); if (i != null) out[i].count++; }
+  return out;
+}
+// Actividades por cantidad de salidas (sin mayúsculas); empate → la más reciente. Grafía de la más reciente.
+function topActivities(list, n = 3) {
+  const map = new Map();
+  for (const c of list || []) { const name = (c?.activity || '').trim(), key = name.toLowerCase(); if (!key) continue;
+    const e = map.get(key) || { n: 0, last: '', name };
+    e.n++; if ((c.date || '') >= e.last) { e.last = c.date || ''; e.name = name; } map.set(key, e); }
+  return [...map.values()].sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)).slice(0, n).map(e => e.name);
+}
+// Minutos de la última salida de esa actividad; 60 si no hay.
+function lastMinutesFor(list, activity) {
+  const key = (activity || '').trim().toLowerCase();
+  const last = (list || []).filter(c => (c?.activity || '').trim().toLowerCase() === key && c.minutes > 0)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
+  return last ? last.minutes : 60;
+}
+// Esfuerzo en 5 barras sobre la escala 1-10: cada barra guarda su valor par.
+const RPE_BAND_VALUES = [2, 4, 6, 8, 10];
+const rpeBand = v => v ? Math.ceil(v / 2) : 0;
+
 // Panel propio dentro de MÉTRICAS: el cardio no se mide en kilos, así que no
 // cabe en el gráfico de fuerza.
 function renderCardioStats() {
