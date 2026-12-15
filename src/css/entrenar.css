@@ -222,10 +222,14 @@ body.on-home .cardio-panel{padding-top:12px}
 .cf-num{width:3.2ch;padding:0;border:0;background:none;color:var(--ok);font:700 52px/1 var(--display);text-align:right;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
 .cf-num::-webkit-inner-spin-button,.cf-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .cf-num:focus{outline:none;border-bottom:2px solid var(--ok)}
-.rpe-bars{display:flex;align-items:flex-end;gap:8px;height:64px}
-.rpe-bar{flex:1;display:flex;align-items:flex-end;height:100%;min-height:var(--tap);padding:0;border:0;background:none;cursor:pointer}
-.rpe-bar i{display:block;width:100%;height:calc(28% + var(--i) * 18%);border-radius:8px;background:var(--panel2);transition:background-color .2s}
+.rpe-bars{display:flex;align-items:flex-end;gap:8px;height:96px}
+.rpe-bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;height:100%;color:var(--muted);font:12px/1.15 var(--display);text-align:center;min-height:var(--tap);padding:0;border:0;background:none;cursor:pointer}
+.rpe-bar i{display:block;flex:none;width:100%;height:calc(12px + var(--i) * 9px);border-radius:8px;background:var(--panel2);transition:background-color .2s}
 .rpe-bar.is-on i{background:var(--ok)}
+.rpe-bar span{display:block;height:2.4em}
+.rpe-bar[aria-pressed="true"]{color:var(--ink);font-weight:600}
+/* En el inicio de cardio todas las filas son cardio: la etiqueta naranja sobra. */
+#cardioLists .hs-cardio{display:none}
 .cf-more{margin-bottom:4px}
 .cf-more summary{display:flex;align-items:center;min-height:var(--tap);color:var(--muted);font:600 15px var(--display);cursor:pointer;list-style:none}
 .cf-more summary::-webkit-details-marker{display:none}

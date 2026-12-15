@@ -65,7 +65,7 @@ function renderRpeScale() {
   if (!root) return;
   const band = rpeBand(cardioRpe), names = ['easy', 'light', 'moderate', 'hard', 'max'];
   root.innerHTML = RPE_BAND_VALUES.map((v, i) =>
-    `<button type="button" class="rpe-bar${i < band ? ' is-on' : ''}" style="--i:${i}" data-band="${i + 1}" aria-pressed="${i + 1 === band}" aria-label="${escapeHtml(t('cardio.rpe.' + names[i]))}"><i></i></button>`).join('');
+    `<button type="button" class="rpe-bar${i < band ? ' is-on' : ''}" style="--i:${i}" data-band="${i + 1}" aria-pressed="${i + 1 === band}"><i></i><span>${escapeHtml(t('cardio.rpe.' + names[i]))}</span></button>`).join('');
   root.querySelectorAll('.rpe-bar').forEach(b => b.onclick = () => {
     // Tocar la marcada la desmarca: el esfuerzo es opcional.
     const n = Number(b.dataset.band);
