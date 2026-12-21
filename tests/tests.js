@@ -134,41 +134,41 @@ function run(frameWindow) {
     test('detecta un récord cuando se supera la carga anterior', () => {
       w.setSessions([session('vieja', '2026-01-01', null, [move('Press banca', [[100, 5]])])]);
       const entry = session('nueva', '2026-02-01', null, [move('Press banca', [[110, 5]])]);
-      const prs = w.detectPRs(entry);
+      const prs = w.summaryOf(entry).prs;
       equal(prs.length, 1, 'debería haber un récord');
-      assert(prs[0].includes('Press banca'), 'el aviso debe nombrar el movimiento');
+      assert(prs[0].name === 'Press banca', 'el aviso debe nombrar el movimiento');
     });
 
     test('no inventa un récord si no se supera la marca', () => {
       w.setSessions([session('vieja', '2026-01-01', null, [move('Press banca', [[120, 5]])])]);
       const entry = session('nueva', '2026-02-01', null, [move('Press banca', [[110, 5]])]);
-      equal(w.detectPRs(entry).length, 0, 'no debe marcar récord');
+      equal(w.summaryOf(entry).prs.length, 0, 'no debe marcar récord');
     });
 
     test('la primera vez que haces un movimiento no cuenta como récord', () => {
       w.setSessions([]);
       const entry = session('nueva', '2026-02-01', null, [move('Sentadilla', [[80, 5]])]);
-      equal(w.detectPRs(entry).length, 0, 'sin referencia previa no hay récord');
+      equal(w.summaryOf(entry).prs.length, 0, 'sin referencia previa no hay récord');
     });
 
     test('no se compara consigo misma al reeditar una sesión guardada', () => {
       const same = session('x', '2026-02-01', null, [move('Peso muerto', [[150, 3]])]);
       w.setSessions([same]);
-      equal(w.detectPRs(same).length, 0, 'editar la propia sesión no debe generar un récord');
+      equal(w.summaryOf(same).prs.length, 0, 'editar la propia sesión no debe generar un récord');
     });
 
     test('el nombre del movimiento no distingue mayúsculas', () => {
       w.setSessions([session('vieja', '2026-01-01', null, [move('press banca', [[100, 5]])])]);
       const entry = session('nueva', '2026-02-01', null, [move('PRESS BANCA', [[110, 5]])]);
-      equal(w.detectPRs(entry).length, 1, 'debe reconocerlo como el mismo ejercicio');
+      equal(w.summaryOf(entry).prs.length, 1, 'debe reconocerlo como el mismo ejercicio');
     });
 
     test('superar las repeticiones en un movimiento sin carga también es récord', () => {
       w.setSessions([session('a', '2026-01-01', null, [move('Dominadas', [[0, 8]])])]);
       const nueva = session('b', '2026-01-08', null, [move('Dominadas', [[0, 11]])]);
-      equal(w.detectPRs(nueva).length, 1, 'de 8 a 11 repeticiones es un récord');
+      equal(w.summaryOf(nueva).prs.length, 1, 'de 8 a 11 repeticiones es un récord');
       const igual = session('c', '2026-01-08', null, [move('Dominadas', [[0, 8]])]);
-      equal(w.detectPRs(igual).length, 0, 'repetir la misma marca no lo es');
+      equal(w.summaryOf(igual).prs.length, 0, 'repetir la misma marca no lo es');
     });
 
     test('el 1RM estimado sigue la fórmula de Epley', () => {
@@ -243,6 +243,37 @@ function run(frameWindow) {
       const pendiente = { ...session('otro-id', '2026-08-28', 'Tirón', [move('Remo', [[70, 10]])]), _draft: true, _unit: 'kg' };
       equal(w.syncDraft(pendiente), true, 'un borrador de verdad pendiente sí se recupera');
       localStorage.removeItem('loadout-draft-v1');
+    });
+
+    group('RETOMAR UNA SESIÓN');
+    test('el borrador con que se retomó no revive cuando la sesión ya se terminó', () => {
+      w.setSessions([{ ...session('orig', '2026-08-24', '2026-08-24T20:00:00.000Z', [move('Remo', [[60, 8]])]), resumed: ['borrador-1'] }]);
+      localStorage.removeItem('loadout-draft-v1');
+      equal(w.syncDraft({ ...session('borrador-1', '2026-08-24', null, [move('Remo', [[60, 8]])]), _resumes: 'orig', _draft: true, _unit: 'kg' }), false);
+      equal(localStorage.getItem('loadout-draft-v1'), null, 'sin borrador fantasma');
+    });
+    test('solo se retoma lo de hoy o lo terminado hace menos de 12 h', () => {
+      const now = Date.now(), ago = h => new Date(now - h * 3600e3).toISOString(), d = new Date(now), hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      equal(w.canResume({ date: hoy }), true, 'hoy');
+      equal(w.canResume({ date: '2020-01-01', endedAt: ago(3) }), true, 'cruzó la medianoche');
+      equal(w.canResume({ date: '2020-01-01', endedAt: ago(13) }), false, 'muy vieja');
+      equal(w.canResume({ date: '2020-01-01' }), false, 'vieja sin hora');
+    });
+    test('sin la copia del celular, el reloj sigue desde lo que ya duró', () => {
+      const s = { ...session('t', '2026-08-24', null, []), durationSec: 5400, startedAt: '2026-08-24T15:00:00.000Z', endedAt: '2026-08-24T18:00:00.000Z' };
+      equal(w.activeMs(w.draftFromSaved(s)._times), 5400e3);
+    });
+    test('la referencia y el récord no salen de la misma sesión retomada', () => {
+      w.setSessions([session('orig', '2026-09-20', '2026-09-20T10:00:00.000Z', [move('Remo', [[70, 8]])]), session('antes', '2026-09-10', null, [move('Remo', [[60, 8]])])]);
+      const act = w.getActive(), fecha = act.date; act.date = '2026-09-20'; act._resumes = 'orig';
+      const last = w.getLastExercise('Remo').sets[0].weight; act.date = fecha; delete act._resumes;
+      equal(last, 60);
+    });
+    test('el resumen elige el récord que más subió y marca cada movimiento', () => {
+      w.setSessions([session('a', '2026-09-10', null, [move('Press', [[50, 10]]), move('Curl', [[10, 10]]), move('Remo', [[60, 8]])])]);
+      const m = w.summaryOf(session('b', '2026-09-17', null, [move('Press', [[52.5, 10]]), move('Curl', [[12, 10]]), move('Remo', [[60, 9]]), move('Nuevo', [[5, 5]])]));
+      equal(m.best.name, 'Curl'); equal(m.rows.map(x => x.kind), ['pr', 'pr', 'more', 'first']);
+      equal([m.beaten, m.total, m.prs.length], [3, 3, 2]);
     });
 
     group('SOBRECARGA PROGRESIVA');
@@ -447,19 +478,16 @@ function run(frameWindow) {
         session('h-2', '2026-09-23', null, [move('Press banca', [[50, 10], [50, 10]]), move('Remo', [[50, 12], [50, 12]]),
           move('Fondos', [[0, 10]]), move('Sentadilla', [[80, 8]])]),
       ]);
-      const act = w.getActive(), fecha = act.date;
-      act.date = '2026-09-26';
-      const r = w.beatenCount(session('hoy', '2026-09-26', null, [
+      const r = w.summaryOf(session('hoy', '2026-09-26', null, [
         move('Press banca', [[50, 11], [50, 10]]),   // +1: superado
-        move('Remo', [[52.5, 8], [52.5, 7]]),        // subió, una bajo 8: no
+        move('Remo', [[52.5, 8], [52.5, 7]]),        // subió, una bajo 8, pero es récord: cuenta
         move('Fondos', [[0, 10]]),                   // igual: no
         move('Sentadilla', [[70, 10]]),              // más liviano: no cuenta
         move('Curl', [[12, 11]]),                    // tras un parón: no cuenta
         move('Nuevo', [[20, 10]]),                   // sin historial: no cuenta
       ]));
-      act.date = fecha;
       localStorage.removeItem('loadout-rep-range');
-      equal(r.beaten, 1, 'solo el press');
+      equal(r.beaten, 2, 'el press y el récord del remo');
       equal(r.total, 3, 'press, remo y fondos');
     });
 

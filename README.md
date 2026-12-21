@@ -27,7 +27,7 @@ Decisiones de diseño que marcan el carácter del proyecto:
    los valores de la anterior, así solo cambias lo que cambia.
 3. Bajo cada ejercicio ves tu **última referencia**. Si cargas una rutina previa,
    los pesos aparecen como marca a superar.
-4. Al finalizar, la sesión entra al historial y se detectan **récords personales**.
+4. Al finalizar, la sesión entra al historial y ves un **resumen** con tus récords y mejoras.
 
 ## Funcionamiento por sección
 
@@ -52,15 +52,15 @@ Decisiones de diseño que marcan el carácter del proyecto:
   última vez). Se arman en la pestaña **RUTINAS** con las mismas tarjetas de CAPTURAR:
   plegables, con autocompletado, y se reordenan manteniendo presionada una plegada.
 - **Lo de hoy como rutina** — si al finalizar la sesión cambiaste la rutina (otro orden,
-  otros movimientos o más/menos series; las reps no cuentan), el aviso de guardado trae
-  **GUARDAR COMO RUTINA**: con el nombre puesto reemplaza su plan; cambiándolo, guarda una
+  otros movimientos o más/menos series; las reps no cuentan), el resumen trae
+  **Guardar rutina**: con el nombre puesto reemplaza su plan; cambiándolo, guarda una
   nueva. Si se te pasó, la tarjeta de la rutina en RUTINAS ofrece **Usar la última sesión**.
 - **Cargar rutina anterior** — precarga los ejercicios de tu última sesión con ese
   nombre, con los pesos/reps previos como referencia.
 - **Limpiar** — vacía los movimientos de la sesión en curso.
 - **Duración de la sesión** — sin botón de iniciar: cuenta desde la primera serie que
   marcas hasta la última. «Sesión en curso» muestra el reloj corriendo; al finalizar, el
-  aviso abre con cuánto duró y cuánto más o menos que la vez anterior de esa rutina, y la
+  resumen dice cuánto duró, y la
   vista del día del Calendario lo guarda con la hora de inicio y fin. Un hueco de más de
   una hora entre dos series no cuenta, un día pasado no se mide y menos de 5 min no se
   guarda. Las sesiones anteriores a esta función no tienen tiempo.
@@ -78,9 +78,15 @@ Decisiones de diseño que marcan el carácter del proyecto:
   repeticiones y con series parejas (máx. 1 rep de caída), y la última hace ≤ 3 semanas.
   No propone a cuánto: una etiqueta *↑ TOCA SUBIR LA CARGA* y un ↑ en las series de
   trabajo de ANT., que siguen mostrando lo de la última vez; el peso nuevo lo elegís vos. Nunca avisa dos subidas seguidas.
-- **Finalizar sesión** — guarda, o actualiza si estabas editando una sesión vieja. Un
-  guardado normal avisa con una franja abajo que se va sola; si hubo récord, aparece
-  una hoja con el valor nuevo y el anterior tachado.
+- **Finalizar sesión** — guarda y abre el **resumen**: tu mayor logro (récord o, si no hubo,
+  dónde más mejoraste), tiempo, series, kilos y cada movimiento contra la vez anterior. No se
+  cierra solo. Ese día el inicio cambia el póster por una tarjeta verde con «Ver resumen».
+- **Retomar sesión** — desde el resumen, el inicio o el día del Calendario, para sesiones de
+  hoy (o terminadas hace menos de 12 h). Vuelve la pantalla de entrenar con lo hecho, lo que
+  faltaba y el reloj; al finalizar otra vez actualiza la misma. Mientras tanto la guardada no
+  se toca, y cargar otra rutina encima crea una sesión nueva.
+- **Rutina nueva** — «Ver todas las rutinas» → «Crear rutina nueva»: un paso con solo el
+  nombre. Con la sesión empezada, tocar el nombre permite cambiarlo o elegir otra rutina.
 - **Siguiente** — al completar todas las series de un movimiento aparece un botón al
   pie que abre el próximo pendiente (o finaliza, si ya no falta nada).
 - **Deshacer** — quitar un movimiento, o una serie con datos, muestra DESHACER por 5 s.

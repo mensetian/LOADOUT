@@ -2,11 +2,10 @@ const $ = (s, p = document) => p.querySelector(s);
 const $$ = (s, p = document) => [...p.querySelectorAll(s)];
 
 // --- Diálogos con estilo (reemplazan alert/confirm nativos) ---
-function openDialog(message, {okText='Aceptar', cancelText=null, danger=false, html=null, variant=''} = {}) {
+function openDialog(message, {okText='Aceptar', cancelText=null, danger=false, html=null} = {}) {
   return new Promise(resolve => {
     const overlay=$('#modalOverlay'), okBtn=$('#modalOk'), cancelBtn=$('#modalCancel');
     if (html) $('#modalMessage').innerHTML = html; else $('#modalMessage').textContent = message;
-    $('.modal-box', overlay).classList.toggle('is-pr', variant === 'pr');
     okBtn.textContent = okText; okBtn.classList.toggle('is-danger', danger); okBtn.disabled = false;
     cancelBtn.hidden = !cancelText; if (cancelText) cancelBtn.textContent = cancelText;
     overlay.hidden = false; document.body.classList.add('modal-open');
@@ -28,15 +27,10 @@ function showAlert(message) { return openDialog(message); }
 // "guardado" era un modal que había que cerrar con otro toque; los modales
 // quedan para lo que exige decidir (confirmaciones y errores).
 let toastTimer = null, toastHasAction = false;
-// Con `time`, el aviso abre con ese tiempo grande (y `timeSub` debajo) y lleva
-// `sub` como segunda línea: así se avisa cuánto duró la sesión al guardarla.
-function showToast(message, { action = null, onAction = null, ms = 3000, time = '', timeSub = '', sub = '' } = {}) {
+function showToast(message, { action = null, onAction = null, ms = 3000 } = {}) {
   const el = $('#toast'), btn = $('#toastAction'), msg = $('#toastMsg');
   clearTimeout(toastTimer);
-  el.classList.toggle('is-big', !!time);
-  if (time) msg.innerHTML = `<span class="toast-tm"><b>${escapeHtml(time)}</b>${timeSub ? `<small>${escapeHtml(timeSub)}</small>` : ''}</span>`
-    + `<span class="toast-txt">${escapeHtml(message)}${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</span>`;
-  else msg.textContent = message;
+  msg.textContent = message;
   toastHasAction = !!action;
   btn.hidden = !action; btn.textContent = action || '';
   btn.onclick = action ? () => { hideToast(); onAction?.(); } : null;
@@ -189,7 +183,9 @@ const draftInProgress = () => { try { return !!activeSession && (!!activeSession
 // no tiene nada a medias. Devuelve true si cambió algo.
 // Un borrador cuyo id ya está en el historial no es trabajo a medias: es una
 // sesión terminada de la que quedó una copia dando vueltas.
-const yaGuardada = d => !!d?.id && sessions.some(s => s.id === d.id);
+// `resumed` son los ids de los borradores con que se retomó: al terminarla en un
+// dispositivo, la copia que quedó en el otro también es historia.
+const yaGuardada = d => !!d?.id && sessions.some(s => s.id === d.id || s.resumed?.includes(d.id));
 function syncDraft(remote) {
   const local = readDraft();
   // Se terminó en otro dispositivo: el borrador de aquí ya es historia.
@@ -210,6 +206,51 @@ function syncDraft(remote) {
   renderActiveSession();
   return true;
 }
+// --- Retomar una sesión finalizada ------------------------------------------
+// Vuelve a CAPTURAR como un borrador nuevo con `_resumes` = id de la guardada. La
+// guardada no se toca hasta finalizar otra vez, y ahí se actualiza esa misma: si
+// lo dejas a medias no se pierde nada.
+// Al finalizar se tiran las series que no hiciste, así que además se guarda el
+// borrador entero de ese momento: retomar devuelve también lo que faltaba.
+const FINISHED_KEY = 'loadout-last-finished';
+const readFinished = () => { try { return JSON.parse(localStorage.getItem(FINISHED_KEY) || 'null'); } catch { return null; } };
+const RESUME_MS = 12 * 3600e3;
+// Las de hoy; o la que terminaste hace menos de 12 h, si ya pasó la medianoche.
+const canResume = (s, now = Date.now()) => !!s && (s.date === todayKey() || (!!s.endedAt && now - new Date(s.endedAt) < RESUME_MS));
+// Sin esa copia (otro dispositivo, o la editaste después) se arma desde lo guardado.
+// Las horas de cada serie no se guardan: se ponen pasos de hasta una hora que suman
+// lo que duró, para que el reloj siga desde ahí.
+function draftFromSaved(s) {
+  const d = JSON.parse(JSON.stringify(s));
+  if (s.durationSec && s.endedAt) {
+    const end = new Date(s.endedAt).getTime(), ts = [end];
+    for (let left = s.durationSec * 1000; left > 0; left -= GAP_MS) ts.push(ts.at(-1) - Math.min(left, GAP_MS));
+    d._times = ts.reverse();
+  }
+  return d;
+}
+async function resumeSession(id) {
+  const s = sessions.find(x => x.id === id); if (!canResume(s)) return;
+  if (activeSession?._resumes !== id || !cards().length) {
+    if (draftHasContent(collectDraft()) && !(await showConfirm(t('resume.confirm'), { danger: true, okText: t('resume.confirmOk') }))) return;
+    const f = readFinished();
+    const base = f?.id === s.id && f.stamp === s.updatedAt ? f.draft : draftFromSaved(s);
+    activeSession = { ...base, id: crypto.randomUUID(), _resumes: s.id, resumed: s.resumed };
+    if (captureMode === 'cardio') setCaptureMode('strength');
+    renderActiveSession(); openOnly(cards().find(c => !c.classList.contains('is-ready')) || null); saveDraft();
+  }
+  navReset('session'); navShow();
+}
+// Cargar otra rutina, o empezar de cero, sobre una retomada no puede terminar
+// pisando la guardada: pasa a ser una sesión nueva.
+function leaveResumed() {
+  if (!activeSession?._resumes) return;
+  activeSession = makeSession(); $('#sessionDate').value = activeSession.date; paintSessionChrome();
+}
+// ¿Se está entrenando ahora? Hoy, o una retomada que cruzó la medianoche.
+const isLive = () => !!activeSession && !activeSession._datePicked && (activeSession.date === todayKey() || !!activeSession._resumes);
+// El id del historial que NO sirve de "última vez": el de la sesión que se anota.
+const ownId = () => activeSession?._resumes || activeSession?.id;
 // Un formateador por idioma: el calendario lo llama una vez por celda.
 const dateFmtCache = {};
 const dateFmt = d => (dateFmtCache[dateLocale()] ||= new Intl.DateTimeFormat(dateLocale(), {day:'numeric', month:'short', year:'numeric'})).format(new Date(d+'T12:00'));
@@ -217,6 +258,8 @@ const dateFmt = d => (dateFmtCache[dateLocale()] ||= new Intl.DateTimeFormat(dat
 // Con día de la semana: "MIÉ 23 SEPT". Es lo que se busca en la franja semanal.
 const dateWeekday = d => new Intl.DateTimeFormat(dateLocale(), {weekday:'short', day:'numeric', month:'short'})
   .format(new Date(d+'T12:00')).replace(/,/g,'').replace(' de ', ' ').toUpperCase();
+const dateWeekdayLong = d => new Intl.DateTimeFormat(dateLocale(), {weekday:'long', day:'numeric', month:'short'})
+  .format(new Date(d+'T12:00')).replace(/,/g,'').replace(' de ', ' ');
 const dateShort = d => new Intl.DateTimeFormat(dateLocale(), {day:'numeric', month:'short'})
   .format(new Date(d+'T12:00')).replace(' de ', ' '); // "24 de ago" -> "24 ago"
 // Fecha local (no UTC): con toISOString por la noche saltaba al día siguiente.
@@ -261,8 +304,7 @@ const planFor = name => templates.find(x=>(x.name||'').trim().toLowerCase()===(n
 // por eso van primero y no hace falta marcarlas con nada. Hubo una chincheta
 // para esto y sobraba — el pin apagado parecía un botón roto, y cobraba ruido
 // en cada fila por una acción que se usa una vez al mes.
-function routineEntries(filter='') {
-  const term=filter.trim().toLowerCase();
+function routineEntries() {
   const byKey=new Map();
   for (const tpl of templates) {
     const name=(tpl.name||'').trim(); if(!name) continue;
@@ -274,7 +316,6 @@ function routineEntries(filter='') {
     else byKey.set(key, {...r, planned:false});
   }
   return [...byKey.values()]
-    .filter(r=>r.name.toLowerCase().includes(term))
     .sort((a,b)=> (b.planned-a.planned) || (b.date||'').localeCompare(a.date||'') || a.name.localeCompare(b.name));
 }
 // El detalle dice cuántos movimientos tiene y cuándo la hiciste. Sin plan, no
@@ -285,18 +326,12 @@ function routineMeta(r) {
   const moves=`${r.moves} ${t('routine.moves')}`;
   return when ? `${moves} · ${when}` : `${moves} · ${t('routine.neverTrained')}`;
 }
-function renderRoutinePanel(filter='') {
-  const items=routineEntries(filter);
-  const panel=$('#routinePanel');
-  if(!items.length){
-    panel.innerHTML=`<p class="routine-empty">${sessions.some(s=>(s.name||'').trim())
-      ? t('routine.empty.some')
-      : t('routine.empty.none')}</p>`;
-    return;
-  }
+function renderRoutinePanel() {
+  const items=routineEntries(), panel=$('#routinePanel');
+  if(!items.length){ panel.innerHTML=`<p class="routine-empty">${t('routine.empty.none')}</p>`; return; }
   // Mismos grupos que «Antes de empezar»: primero las plantillas, después las recientes.
-  const opt=r=>`<button type="button" class="routine-option" role="option" data-name="${escapeHtml(r.name)}"><span class="routine-option-name">${escapeHtml(r.name)}</span><span class="routine-option-meta">${routineMeta(r)}</span></button>`;
-  const group=(key,list)=>list.length?`<p class="home-lab" role="presentation">${t(key)}</p>${list.map(opt).join('')}`:'';
+  const opt=r=>`<button type="button" class="routine-option" data-name="${escapeHtml(r.name)}"><span class="routine-option-name">${escapeHtml(r.name)}</span><span class="routine-option-meta">${routineMeta(r)}</span></button>`;
+  const group=(key,list)=>list.length?`<p class="home-lab">${t(key)}</p>${list.map(opt).join('')}`:'';
   panel.innerHTML=group('home.plans',items.filter(r=>r.planned))+group('home.recent',items.filter(r=>!r.planned));
   $$('.routine-option',panel).forEach(b=>b.onclick=()=>openRoutine(b.dataset.name));
 }
@@ -329,12 +364,23 @@ const routineMoves = name => ((planFor(name)?.exercises) || lastSessionByRoutine
 const HOME_RECENT = 5;
 function renderHome() {
   const box = $('#homeNext'); if (!box) return;
-  const entries = routineEntries(''), next = nextRoutine(entries);
+  const entries = routineEntries(), next = nextRoutine(entries);
+  // Ya entrenaste: lo de hoy toma el lugar de la tarjeta grande (y del póster, por
+  // CSS) y «Te toca» queda en una línea. Pasada la medianoche sigue hasta las 4.
+  const today = [...sessions].filter(s => s.date === todayKey() || (new Date().getHours() < 4 && canResume(s)))
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
   const plans = entries.filter(r => r.planned), recent = entries.filter(r => !r.planned).slice(0, HOME_RECENT);
   const nextKey = next?.name.toLowerCase();
-  const others = [...plans, ...recent].filter(r => r.name.toLowerCase() !== nextKey);
+  const others = [...plans, ...recent].filter(r => r.name.toLowerCase() !== nextKey && r.name.toLowerCase() !== today?.name.trim().toLowerCase());
+  document.body.classList.toggle('trained-today', !!today);
   let html = '';
-  if (next) {
+  if (today) {
+    const m = summaryOf(today);
+    const pills = [today.durationSec ? fmtDur(today.durationSec) : '', setsLabel(m.sets), m.prs.length ? `★ ${countLabel('home.prs', m.prs.length)}` : ''].filter(Boolean);
+    html += `<article class="home-next is-done"><p class="hn-k">✓ ${t(today.date === todayKey() ? 'home.doneToday' : 'home.doneLast')}</p><h2 class="hn-name">${escapeHtml((today.name || '').trim() || t('history.unnamed'))}</h2>`
+      + `<div class="hn-pills">${pills.map(p => `<span>${escapeHtml(p)}</span>`).join('')}</div><div class="hn-two"><button type="button" data-act="summary">${t('home.seeSummary')}</button><button type="button" data-act="resume">${t('resume.short')}</button></div></article>`
+      + (next ? `<div class="home-mini"><div><small>${t('home.nextUp')}</small><b>${escapeHtml(next.name)}</b></div><button type="button" data-name="${escapeHtml(next.name)}">${t('home.start')}</button></div>` : '');
+  } else if (next) {
     const moves = routineMoves(next.name), reach = moves.filter(m => recordInReach(m)).length, up = moves.filter(m => progressionFor(m)).length;
     const pills = moves.slice(0, 5).map(m => `<span>${escapeHtml(m)}</span>`).join('') + (moves.length > 5 ? `<span>+${moves.length - 5}</span>` : '');
     const hints = [reach ? t(reach === 1 ? 'home.reach1' : 'home.reach', { n: reach }) : '', up ? t(up === 1 ? 'home.up1' : 'home.up', { n: up }) : ''].filter(Boolean);
@@ -350,10 +396,10 @@ function renderHome() {
   box.innerHTML = html;
   $$('[data-name]', box).forEach(b => b.onclick = () => openRoutine(b.dataset.name));
   $$('[data-act]', box).forEach(b => b.onclick = () => { const a = b.dataset.act;
-    if (a === 'free') addFresh(); else openRoutineSheet(); });
+    if (a === 'free') addFresh(); else if (a === 'summary') openSummary(today.id, !!planFor(today.name) && routineChanged(today)); else if (a === 'resume') resumeSession(today.id); else openRoutineSheet('pick'); });
   // Sin rutinas, la ayuda de primeros pasos ocupa el lugar de los chips (el cardio va por el interruptor).
-  box.hidden = !entries.length;
-  const ob = $('#onboarding'); if (ob) ob.hidden = !!entries.length;
+  box.hidden = !entries.length && !today;
+  const ob = $('#onboarding'); if (ob) ob.hidden = !box.hidden;
   const free = $('#homeFree'); if (free) free.hidden = !box.hidden;
 }
 // Abrir una rutina carga sus movimientos, venga el plan de estar guardado o de
@@ -363,10 +409,10 @@ async function openRoutine(name) {
   const tpl=planFor(name);
   if(tpl) return applyTemplate(tpl.id);
   const prev=lastSessionByRoutine(name);
-  closeRoutinePanel(); closeRoutineSheet();
+  closeRoutineSheet();
   if(!prev){ pickRoutine(name); return; }
   if(listEl().children.length && !(await showConfirm(t('routine.loadConfirm'), {danger:true, okText:t('routine.loadOk')}))) return;
-  $('#sessionName').value=name; if(activeSession) activeSession.name=name; paintRoutineHead();
+  leaveResumed(); $('#sessionName').value=name; if(activeSession) activeSession.name=name; paintRoutineHead();
   listEl().innerHTML=''; if(emptyEl()) emptyEl().hidden=true;
   // Se cargan colapsados: solo trabajas uno a la vez, lo abres cuando te toca.
   // La rutina pone la estructura (qué movimientos, cuántas series); los números
@@ -384,28 +430,53 @@ async function openRoutine(name) {
   if(!listEl().children.length)if(emptyEl()) emptyEl().hidden=false;
   saveDraft();
 }
-// Al abrir se ven todas; solo al escribir se filtra. Antes filtraba por el nombre
-// ya puesto y la hoja mostraba únicamente la rutina en curso.
-function openRoutinePanel(filter='') {
-  renderRoutinePanel(filter);
-  $('#routinePanel').hidden=false; $('#sessionName').setAttribute('aria-expanded','true');
-}
-function closeRoutinePanel() {
-  $('#routinePanel').hidden=true; $('#sessionName').setAttribute('aria-expanded','false');
-}
 function pickRoutine(name) {
   $('#sessionName').value=name;
   if(activeSession) activeSession.name=name;
-  closeRoutinePanel(); closeRoutineSheet(); paintRoutineHead();
+  closeRoutineSheet(); paintRoutineHead(); saveDraft();
 }
-// Hoja de rutina: el campo y su lista viven en un <dialog> que se
-// abre desde «Rutina ▾» de la cabecera. Cerrar la lista no cierra la hoja.
-function openRoutineSheet() {
+// Hoja de rutina: un <dialog> con un paso a la vez. Antes un solo campo buscaba y
+// creaba, y nada decía que lo escrito era una rutina nueva.
+//   pick: la lista y «Crear rutina nueva» · new: solo el nombre
+//   acts: con la sesión empezada, cambiarle el nombre o elegir otra · rename
+let sheetStep = 'pick';
+function showSheetStep(step) {
+  sheetStep = step;
+  const name = $('#sessionName').value.trim(), naming = step === 'new' || step === 'rename', input = $('#routineNewName');
+  $('#sheetTitle').textContent = step === 'acts' ? (name || t('head.pickRoutine')) : t({ pick: 'sheet.pick', new: 'sheet.new', rename: 'sheet.rename' }[step]);
+  $('#sheetPick').hidden = step !== 'pick'; $('#sheetActs').hidden = step !== 'acts'; $('#sheetName').hidden = !naming;
+  if (step === 'pick') renderRoutinePanel();
+  if (naming) { input.value = step === 'rename' ? name : ''; paintSheetName(); input.focus(); } else $('#routineSheet').focus();
+}
+// El botón dice qué va a pasar con lo escrito; si ya existe, la abre en vez de duplicarla.
+const knownRoutine = n => routineEntries().find(r => r.name.toLowerCase() === n.trim().toLowerCase());
+function paintSheetName() {
+  const n = $('#routineNewName').value.trim(), old = sheetStep === 'new' && n && knownRoutine(n);
+  $('#routineNameOk').disabled = !n;
+  $('#routineNameOk').textContent = sheetStep === 'rename' ? t('sheet.saveName') : !n ? t('home.start') : t(old ? 'sheet.open' : 'sheet.start', { name: old ? old.name : n });
+  $('#routineNameHint').hidden = !old;
+}
+async function createRoutine(name) {
+  const old = knownRoutine(name); if (old) return openRoutine(old.name);
+  closeRoutineSheet();
+  if (cards().length && !(await showConfirm(t('sheet.newConfirm', { name }), { danger: true, okText: t('routine.loadOk') }))) return;
+  leaveResumed(); listEl().innerHTML = ''; $('#sessionName').value = name; activeSession.name = name; paintRoutineHead();
+  addFresh();
+  const f = $('.exercise-name', cards()[0]); f.placeholder = t('sheet.firstMove'); f.focus();
+  $('.ac-panel', cards()[0]).hidden = true; // la lista tapaba la tarjeta: sale al escribir
+}
+function openRoutineSheet(step) {
   const d=$('#routineSheet'); if(!d) return;
-  // showModal enfoca el campo y en el teléfono abre el teclado: el foco va a la hoja.
-  if(!d.open){ d.showModal(); d.focus(); }
-  openRoutinePanel();
+  if(!d.open) d.showModal();
+  showSheetStep(typeof step === 'string' ? step : cards().length ? 'acts' : 'pick');
 }
+// El teclado del teléfono tapa lo que está pegado abajo: la hoja sube con él.
+function liftSheet() {
+  const v = window.visualViewport, d = $('#routineSheet'); if (!v || !d?.open) return;
+  const kb = Math.max(0, innerHeight - v.height - v.offsetTop);
+  d.style.marginBottom = kb ? `${kb}px` : ''; d.style.maxHeight = kb ? `${v.height - 12}px` : '';
+}
+window.visualViewport?.addEventListener('resize', liftSheet); window.visualViewport?.addEventListener('scroll', liftSheet);
 function closeRoutineSheet() { const d=$('#routineSheet'); if(d?.open) d.close(); }
 function paintRoutineHead() {
   const el=$('#routineOpenLabel'); if(!el) return;
@@ -432,6 +503,7 @@ function headStats(list) {
 // Clases del cuerpo que deciden qué se ve alrededor de Entrenar.
 function syncChrome() {
   const onSession=!!$('#sessionView.active');
+  document.body.classList.toggle('on-summary', !!$('#summaryView.active'));
   document.body.classList.toggle('on-capture', onSession && captureMode!=='cardio' && !editingSession);
   document.body.classList.toggle('has-moves', cards().length>0);
   document.body.classList.toggle('on-entrenar', onSession && !editingSession);
@@ -447,9 +519,9 @@ function syncChrome() {
 // pesos previstos como marca a superar, igual que "cargar rutina anterior".
 async function applyTemplate(id) {
   const tpl=templates.find(x=>x.id===id); if(!tpl) return;
-  closeRoutinePanel(); closeRoutineSheet();
+  closeRoutineSheet();
   if(listEl().children.length && !(await showConfirm(t('routine.loadConfirm'), {danger:true, okText:t('routine.loadOk')}))) return;
-  $('#sessionName').value=tpl.name; if(activeSession) activeSession.name=tpl.name; paintRoutineHead();
+  leaveResumed(); $('#sessionName').value=tpl.name; if(activeSession) activeSession.name=tpl.name; paintRoutineHead();
   listEl().innerHTML=''; if(emptyEl()) emptyEl().hidden=true;
   // El plan aporta solo estructura: qué movimientos, cuántas series, cuántas
   // reps. El peso a superar sale siempre de la última sesión.
@@ -582,15 +654,6 @@ async function deleteTemplate(id) {
   templates=templates.filter(x=>x.id!==id);
   saveTemplates(); window.renderConfig?.(); window.driveAutoSync?.();
 }
-// Navegación con flechas para escritorio.
-function moveRoutineHighlight(step) {
-  const options=$$('.routine-option'); if(!options.length) return;
-  const current=options.findIndex(o=>o.classList.contains('is-active'));
-  const next=(current+step+options.length)%options.length;
-  options.forEach(o=>o.classList.remove('is-active'));
-  options[next].classList.add('is-active');
-  options[next].scrollIntoView({block:'nearest'});
-}
 // Clave con la que se reconoce un movimiento entre sesiones. Antes era el nombre
 // exacto, y bastaba escribir "Curl mancuernas" en vez de "Curl con mancuernas"
 // para que la app lo tratara como un ejercicio nuevo: sin referencia, sin ANT.,
@@ -616,7 +679,7 @@ function exKey(name) {
 // Con `upTo` (Progreso, Récords) se mira el historial guardado hasta ese día,
 // sin depender de la sesión que se está anotando en Capturar.
 function refSessions(upTo) {
-  const skip = upTo ? null : activeSession?.id;
+  const skip = upTo ? null : ownId();
   upTo ||= activeSession?.date || todayKey();
   return sessions.filter(s => s.id !== skip && s.date <= upTo)
     .sort((a,b) => b.date.localeCompare(a.date) || (b.updatedAt||'').localeCompare(a.updatedAt||''));
@@ -634,7 +697,7 @@ const pairLabel = (w, reps) => w ? `${w}×${reps}` : `×${reps}`;
 // a superar para sobrecarga progresiva es la última sesión, no el récord.
 function maxWeightFor(name) {
   const key = exKey(name); if (!key) return 0;
-  return Math.max(0, ...sessions.filter(s => s.id !== activeSession?.id).flatMap(s => s.exercises.filter(e => exKey(e.name) === key)).flatMap(e => e.sets.map(x => x.weight)));
+  return Math.max(0, ...sessions.filter(s => s.id !== ownId()).flatMap(s => s.exercises.filter(e => exKey(e.name) === key)).flatMap(e => e.sets.map(x => x.weight)));
 }
 // --- Sobrecarga progresiva --------------------------------------------------
 // Doble progresión, en su versión prudente: se propone subir SOLO cuando la
@@ -739,23 +802,6 @@ function compareSets(prevSets, nowSets, range = repRange()) {
   if (to < from) return { ...base, kind: 'lighter' };
   const floor = range?.min || 0;
   return { ...base, kind: 'heavier', floor, low: now.some(r => r < floor) };
-}
-// Al cerrar la sesión: de los ejercicios que se pueden comparar, cuántos
-// superaron la última vez. Los récords solo miran el peso, que sube cada cinco
-// o seis sesiones; esto le da su momento a las de sumar reps. No entran los
-// nuevos, los que vuelven de un parón ni los más livianos (no se comparan).
-// Se calcula ANTES de guardar: después, la última vez sería la de hoy.
-function beatenCount(entry) {
-  let beaten = 0, total = 0;
-  for (const ex of entry.exercises) {
-    const last = getLastExercise(ex.name);
-    if (!last || gapDays(last.date) > PROGRESS_MAX_GAP_DAYS) continue;
-    const c = compareSets(last.sets, ex.sets);
-    if (!c || c.kind === 'lighter') continue;
-    total++;
-    if (c.done && (c.kind === 'more' || (c.kind === 'heavier' && !c.low))) beaten++;
-  }
-  return { beaten, total };
 }
 // Lo anotado hoy en la tarjeta, en kg: solo las series con reps (las hechas).
 const todaySets = card => $$('.set-row', card)
@@ -1356,10 +1402,10 @@ function onSetDone(row) {
   const n = $('.set-number', row);
   n.classList.remove('just-filled'); void n.offsetWidth; n.classList.add('just-filled');
   if (navigator.vibrate && localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate(10);
-  if (activeSession && activeSession.date === todayKey() && !activeSession._datePicked) {
+  if (isLive()) {
     (activeSession._times ||= []).push(Date.now()); saveDraft();
   }
-  if (localStorage.getItem(AUTOREST_KEY) === 'off' || activeSession?.date !== todayKey()) return;
+  if (localStorage.getItem(AUTOREST_KEY) === 'off' || !(isLive() || activeSession?.date === todayKey())) return;
   startRest();
   const timer = $('#restTimer');
   timer.classList.remove('just-started'); void timer.offsetWidth; timer.classList.add('just-started');
@@ -1593,6 +1639,7 @@ function paintSessionChrome() {
   $('#sessionEyebrow').textContent = t('session.eyebrow');
   $('#finishSessionLabel').dataset.i18n = 'session.finish';
   $('#finishSessionLabel').textContent = t('session.finish');
+  $('#resumeBanner').hidden = !activeSession?._resumes;
   paintDateChip();
 }
 // La fecha deja de ser un campo que se cambia sin querer: es un sello. Si no es
@@ -1673,47 +1720,87 @@ function collectSession() {
   // `_draft`/`_unit` son marcas del borrador: no deben acabar en el historial, o
   // al reabrir la sesión sus kilos se releerían como si fueran otra unidad.
   // `_times` (la hora de cada serie) se resume en inicio, fin y duración.
-  const {_draft, _unit, _datePicked, _times, ...base} = activeSession || {};
+  const {_draft, _unit, _datePicked, _times, _resumes, _savedAt, ...base} = activeSession || {};
   const timing = !_datePicked && sessionTiming(_times);
+  // Retomada: empezó cuando empezó la primera vez.
+  if (timing && base.startedAt && base.startedAt < timing.startedAt) timing.startedAt = base.startedAt;
   return {...base, ...(timing || {}), name:$('#sessionName').value.trim(), exercises};
 }
 async function finishSession() {
   const entry=collectSession(); if(!entry.exercises.length){ await showAlert(t('session.needExercise')); return; }
-  // CAPTURAR solo crea. Si el id ya está en el historial es un borrador viejo
-  // de cuando editar y capturar compartían pantalla: se guarda como sesión
-  // nueva en vez de sobrescribir el entrenamiento de aquel día.
-  if (sessions.some(x => x.id === entry.id)) entry.id = crypto.randomUUID();
+  const draft = collectDraft();
+  // Retomada: actualiza la guardada. Si no, CAPTURAR solo crea: un id que ya está en
+  // el historial es un borrador viejo de cuando editar y capturar compartían pantalla.
+  if (activeSession._resumes) { entry.resumed = [...(entry.resumed || []), entry.id]; entry.id = activeSession._resumes; }
+  else if (sessions.some(x => x.id === entry.id)) entry.id = crypto.randomUUID();
   const changed = routineChanged(entry); // antes de guardar: después, la "vez anterior" sería esta
-  const score = beatenCount(entry);
-  const scoreLine = score.total ? t('session.beaten', { n: score.beaten, total: score.total }) : '';
   entry.updatedAt=new Date().toISOString(); // sella la edición para resolver conflictos al fusionar con Drive
-  const index=sessions.findIndex(s=>s.id===entry.id); if(index>=0)sessions[index]=entry;else sessions.push(entry); save(); clearDraft(); const prs=detectPRDetails(entry); activeSession=makeSession(); renderActiveSession(); updateDashboard(); stopRest();
-  const uploading = window.driveAutoSync?.();
-  window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
-  // Un guardado normal no interrumpe; un récord sí merece su momento.
-  // Si cambiaste la rutina, el aviso trae para guardarla y dura más: hay que
-  // leerlo y decidir. Con récord, la hoja va primero y el aviso al cerrarla.
-  const offer = changed ? { action: t('routines.saveAs'), onAction: () => saveAsRoutine(entry.name, planFromSession(entry.exercises)), ms: 8000 } : null;
-  const nSets = entry.exercises.reduce((a, e) => a + e.sets.length, 0);
-  const savedLine = t('session.savedToast', { n: nSets });
-  // Con tiempo guardado, el aviso abre con cuánto duró y cuánto más o menos que la vez anterior.
-  const dur = entry.durationSec ? { time: fmtDur(entry.durationSec, true), timeSub: durDelta(entry)?.text || '' } : null;
-  const setsWord = `${nSets} ${t(nSets === 1 ? 'day.statSet1' : 'day.statSets')}`;
-  if (prs.length) {
-    await showPRSheet(prs, score.total ? t('session.beatenSentence', { n: score.beaten, total: score.total }) : '');
-    if (offer) showToast(t('routines.changedToast', { name: entry.name.trim() }), { ...offer, ...(dur || {}) });
-    else if (dur) showToast(t('session.saved'), { ms: 4500, ...dur, sub: setsWord });
-  }
-  else if (dur) showToast(t('session.saved'), { ...(offer || { ms: 4500 }), ...dur, sub: setsWord + (scoreLine ? ` · ${scoreLine}` : '') });
-  else showToast(savedLine + (scoreLine ? ` · ${scoreLine}` : ''), offer || { ms: scoreLine ? 4500 : 3000 });
-  // Se espera a la subida ANTES de decidir si hay que avisar: si acaba de
-  // respaldar, no tiene sentido abrir un diálogo diciendo que no lo hizo.
-  await uploading?.catch(()=>{});
-  // Con la oferta de guardar la rutina en pantalla, el aviso de respaldo espera
-  // a la próxima: su ventana tapaba la franja y compartía el cuadro con la de
-  // guardar. atajo: si siempre cambiás la rutina sin guardarla, el aviso nunca
-  // sale (queda la franja roja de arriba); si pasa, encolar los diálogos.
-  if (!offer) await window.backupNagIfNeeded?.();
+  const index=sessions.findIndex(s=>s.id===entry.id); if(index>=0)sessions[index]=entry;else sessions.push(entry); save(); clearDraft();
+  localStorage.setItem(FINISHED_KEY, JSON.stringify({ id: entry.id, stamp: entry.updatedAt, draft }));
+  activeSession=makeSession(); renderActiveSession(); updateDashboard(); stopRest();
+  finishUpload = window.driveAutoSync?.();
+  if (summaryOf(entry).prs.length && navigator.vibrate && localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate([30, 40, 30]);
+  openSummary(entry.id, changed);
+}
+let finishUpload = null;
+// --- Resumen de una sesión --------------------------------------------------
+// Qué pasó en `entry` contra lo que había antes de ella. Cada movimiento lleva una
+// marca: récord, más peso, más reps, igual, menos… `beat` = superó la última vez
+// (con las reglas de compareSets). No cuentan en el total los nuevos, los que
+// vuelven de un parón ni los más livianos: no se pueden comparar.
+function summaryOf(entry, list = sessions) {
+  const before = list.filter(s => s.id !== entry.id && (s.date < entry.date || (s.date === entry.date && (s.updatedAt || '') < (entry.updatedAt || ''))))
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+    .map(s => ({ date: s.date, moves: groupByKey(s.exercises) }));
+  const rows = groupByKey(entry.exercises).map(({ key, name, sets }) => {
+    const hist = before.map(b => ({ date: b.date, sets: b.moves.find(m => m.key === key)?.sets })).filter(h => h.sets);
+    const last = hist[0], c = last ? compareSets(last.sets, sets) : null;
+    // Con carga manda el peso; sin ella, las repeticiones (igual que en RÉCORDS).
+    const loaded = sets.some(x => x.weight > 0), mark = l => Math.max(0, ...l.map(x => (loaded ? x.weight : x.reps) || 0));
+    const now = mark(sets), was = Math.max(0, ...hist.map(h => mark(h.sets))), pr = was > 0 && now > was + (loaded ? SAME_KG : 0);
+    const fair = !!c && c.kind !== 'lighter' && gapDays(last.date, entry.date) <= PROGRESS_MAX_GAP_DAYS;
+    const beat = pr || (fair && c.done && (c.kind === 'more' || (c.kind === 'heavier' && !c.low)));
+    return { name, loaded, now, was, pr, beat, fair: fair || pr, kind: pr ? 'pr' : c?.kind || 'first', delta: c?.delta || 0, kg: c ? c.to - c.from : 0 };
+  });
+  const rel = x => (x.now - x.was) / x.was, prs = rows.filter(x => x.pr).sort((a, b) => rel(b) - rel(a));
+  const best = prs[0] || rows.filter(x => x.beat && x.kind === 'heavier').sort((a, b) => b.kg - a.kg)[0]
+    || rows.filter(x => x.beat).sort((a, b) => b.delta - a.delta)[0] || null;
+  return { rows, prs, best, beaten: rows.filter(x => x.beat).length, total: rows.filter(x => x.fair).length,
+    sets: entry.exercises.reduce((n, e) => n + e.sets.filter(x => x.reps > 0).length, 0), volume: sessionVolume(entry) };
+}
+const setsLabel = n => `${n} ${t(n === 1 ? 'day.statSet1' : 'day.statSets')}`;
+const repsLabel = n => t(Math.abs(n) === 1 ? 'sum.rep' : 'sum.reps', { n: Math.abs(n) });
+function openSummary(id, changed) { navGo({ tab: 'session', sum: id, changed }); }
+function renderSummary() {
+  const s = sessions.find(x => x.id === nav.cur.sum), root = $('#summaryBody'); if (!s || !root) return;
+  const m = summaryOf(s), b = m.best, name = (s.name || '').trim() || t('history.unnamed');
+  const big = (n, u) => `<div class="sm-big">${escapeHtml(n)}<small>${escapeHtml(u)}</small></div>`;
+  let hero;
+  if (b?.pr) hero = `<p>★ ${t('sum.pr')}</p>${big(b.loaded ? nfN(b.now) : b.now, b.loaded ? unitLabel() : t('set.repsPlaceholder'))}<p>${escapeHtml(t('sum.prWas', { name: b.name, was: b.loaded ? nfW(b.was) : repsLabel(b.was) }))}</p>`;
+  else if (b?.kind === 'heavier') hero = `<p>${t('sum.best')}</p>${big('+' + nfN(b.kg), unitLabel())}<p>${escapeHtml(b.name)}</p>`;
+  else if (b) hero = `<p>${t('sum.best')}</p>${big('+' + b.delta, t(b.delta === 1 ? 'sum.repU' : 'set.repsPlaceholder'))}<p>${escapeHtml(b.name)}${b.loaded ? `, ${nfW(b.now)}` : ''}</p>`;
+  else hero = `<p>${t('sum.done')}</p>${s.durationSec ? big(Math.round(s.durationSec / 60), 'min') : big(m.sets, t(m.sets === 1 ? 'day.statSet1' : 'day.statSets'))}<p>${escapeHtml(name)}</p>`;
+  const vol = m.volume ? `${Math.round(toDisplay(m.volume)).toLocaleString(dateLocale())} ${unitLabel()}` : '';
+  const line = escapeHtml(name) + (s.durationSec ? ` ${t('sum.in')} <em>${fmtDur(s.durationSec)}</em>` : '') + `: ${setsLabel(m.sets)}` + (vol ? ` ${t('sum.and')} <em>${vol}</em>` : '') + '.'
+    + (m.beaten ? ` ${t('sum.beat', { n: m.beaten, total: m.total })}` : '');
+  const tag = x => x.pr ? ['pr', `★ ${t('sum.record')}`]
+    : x.kind === 'first' ? ['', t('sum.first')] : x.kind === 'lighter' ? ['', t('sum.lighter')] : x.kind === 'same' ? ['', t('sum.same')]
+    : x.kind === 'heavier' ? [x.beat ? 'up' : '', `+${nfW(x.kg)}`]
+    : x.kind === 'more' ? [x.beat ? 'up' : '', `+${repsLabel(x.delta)}`] : ['dn', `−${repsLabel(x.delta)}`];
+  root.innerHTML = `<h2 class="sm-saved" id="summaryTitle"><span aria-hidden="true">✓</span>${t('sum.saved')} · ${escapeHtml(dateWeekdayLong(s.date))}</h2>`
+    + `<div class="sm-hero${b?.pr ? ' is-pr' : ''}">${hero}</div><p class="sm-line">${line}</p>`
+    + `<h3 class="sm-h">${t('sum.each')}</h3>${m.rows.map(x => { const [k, txt] = tag(x); return `<div class="sm-mv"><span>${escapeHtml(x.name)}</span><b class="${k}">${escapeHtml(txt)}</b></div>`; }).join('')}`;
+  $('#summaryResume').hidden = !canResume(s);
+  const save = $('#summarySave'); save.hidden = !nav.cur.changed;
+  save.onclick = async () => { if (await saveAsRoutine(s.name, planFromSession(s.exercises))) { nav.cur.changed = false; save.hidden = true; } };
+  $('#summaryResume').onclick = () => resumeSession(s.id);
+}
+// Se espera a la subida ANTES de avisar del respaldo: si acaba de respaldar, no
+// tiene sentido abrir un diálogo diciendo que no lo hizo.
+async function closeSummary() {
+  navBack(); const up = finishUpload; finishUpload = null;
+  if (!up) return window.backupNagIfNeeded?.();
+  await Promise.resolve(up).catch(()=>{}); await window.backupNagIfNeeded?.();
 }
 // --- Analítica para la barra de indicadores y récords ----------------------
 const daysAgo = key => Math.round((new Date(todayKey()+'T12:00')-new Date(key+'T12:00'))/86400000);
@@ -2172,7 +2259,7 @@ function renderDay() {
     let dv = p && sessionVolume(p) ? Math.round((sessionVolume(s) - sessionVolume(p)) / sessionVolume(p) * 100) : null;
     if (dv != null && Math.abs(dv) > 200) dv = null; // la anterior fue muy corta: el % no dice nada
     const name = s.name || t('history.unnamed');
-    return `<header><div><h3 class="k">${escapeHtml(name)}</h3><small>${dv == null ? countLabel('day.moves', groupByKey(s.exercises).length) : escapeHtml(t('day.vsSame', {p: (dv >= 0 ? '+' : '') + dv, name, d: dateShort(p.date)}))}</small></div><button type="button" class="secondary-button dd-edit" data-id="${escapeHtml(s.id)}">${t('history.edit')}</button></header>${sessWhen(s)}`; };
+    return `<header><div><h3 class="k">${escapeHtml(name)}</h3><small>${dv == null ? countLabel('day.moves', groupByKey(s.exercises).length) : escapeHtml(t('day.vsSame', {p: (dv >= 0 ? '+' : '') + dv, name, d: dateShort(p.date)}))}</small></div><button type="button" class="secondary-button dd-edit" data-id="${escapeHtml(s.id)}">${t('history.edit')}</button></header>${canResume(s) ? `<button type="button" class="secondary-button dd-resume" data-id="${escapeHtml(s.id)}">${t('resume.go')}</button>` : ''}${sessWhen(s)}`; };
   // Cuánto duró, de qué hora a qué hora y contra la última vez de esa rutina (solo sesiones con tiempo).
   const sessWhen = s => { if (!s.durationSec) return ''; const dd = durDelta(s);
     return `<div class="dd-when"><span class="dd-clock" aria-hidden="true"></span><div><b>${fmtDur(s.durationSec)}</b><small>${s.startedAt && s.endedAt ? `${fmtHour(s.startedAt)} → ${fmtHour(s.endedAt)}` : ''}</small></div>${dd ? `<div class="dd-dlt">${escapeHtml(dd.text)}<small>${t('dur.vs', {d: dateShort(dd.date)})}</small></div>` : ''}</div>`; };
@@ -2189,6 +2276,7 @@ function renderDay() {
     ${cs.length ? `<h3 class="pg-h">${t('cal.cardio')}</h3>${cs.map(c => `<div class="dd-ex dd-cardio"><span class="t"><b class="g">${escapeHtml(c.activity || '')}</b><button type="button" class="secondary-button dd-cedit" data-id="${escapeHtml(c.id)}">${t('history.edit')}</button></span><small>${c.minutes ? t('cardio.minutes', {n: c.minutes}) : ''}${c.note ? ' · ' + escapeHtml(c.note) : ''}</small></div>`).join('')}` : ''}
     <div class="dd-nav"><button type="button" data-dnav="${escapeHtml(pv || '')}"${pv ? ` aria-label="${t('day.prevDay')}: ${dateShort(pv)}"` : ' disabled'}>‹ ${pv ? dateShort(pv) : ''}</button><button type="button" data-dnav="${escapeHtml(nx || '')}"${nx ? ` aria-label="${t('day.nextDay')}: ${dateShort(nx)}"` : ' disabled'}>${nx ? dateShort(nx) : ''} ›</button></div>`;
   root.querySelector('[data-back]').onclick = navBack;
+  $$('.dd-resume', root).forEach(b => b.onclick = () => resumeSession(b.dataset.id));
   $$('.dd-edit', root).forEach(b => b.onclick = () => editSession(b.dataset.id));
   $$('.dd-cedit', root).forEach(b => b.onclick = () => editCardio(b.dataset.id));
   $$('button.dd-ex[data-mv]', root).forEach(b => b.onclick = () => openMove(b.dataset.mv));
@@ -2435,7 +2523,7 @@ const navLabel = e => !e ? t('tabs.' + (nav.cur.tab === 'progress' ? 'progress' 
 // que puede pasar al largo de la pila si se quitaron vistas que ya no existen).
 const navDepth = () => history.state?.nav || 0;
 // ¿La vista sigue existiendo? (borraste el día o el movimiento, o la edición se cerró)
-const navOk = e => e.cedit ? editingCardioId === e.cedit : e.edit ? !!editingSession && editingSession.id === e.edit : (!e.day || dayHas(e.day)) && (!e.mv || !!moveName(e.mv));
+const navOk = e => e.sum ? sessions.some(s => s.id === e.sum) : e.cedit ? editingCardioId === e.cedit : e.edit ? !!editingSession && editingSession.id === e.edit : (!e.day || dayHas(e.day)) && (!e.mv || !!moveName(e.mv));
 function navGo(next) { nav.cur.y = scrollY; nav.stack.push(nav.cur); nav.cur = next; history.pushState({nav: navDepth() + 1}, ''); navShow(); }
 function navBack() { if (nav.stack.length) history.back(); else { nav.cur = {tab: nav.cur.tab}; navShow(); } }
 // Vuelve una vista sin esperar al popstate (lo usa salir de la edición).
@@ -2447,14 +2535,14 @@ function navShow() {
   if (!navOk(nav.cur)) nav.cur = {tab: nav.cur.tab};
   const c = nav.cur; progressKey = c.mv || null;
   if (c.cedit) { setCaptureMode('cardio'); showTab('session'); }
-  else if (c.edit) {
-    $$('.view').forEach(v => v.classList.toggle('active', v.id === 'editView'));
-    $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === c.tab)); syncChrome();
+  else if (c.edit || c.sum) {
+    $$('.view').forEach(v => v.classList.toggle('active', v.id === (c.sum ? 'summaryView' : 'editView')));
+    $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === c.tab)); syncChrome(); if (c.sum) renderSummary();
   } else {
     showTab(c.tab);
     if (c.tab === 'history') renderHistory(); else if (c.tab === 'progress') populateProgress(); else if (c.tab === 'records') renderPRs();
   }
-  const h = c.cedit ? $('#cardioFormTitle') : c.edit ? $('#editTitle') : c.day ? $('#dayDetail .dd-title') : c.mv ? $('#progressDetail .pg-title') : $(`#${c.tab}View h2`);
+  const h = c.sum ? $('#summaryTitle') : c.cedit ? $('#cardioFormTitle') : c.edit ? $('#editTitle') : c.day ? $('#dayDetail .dd-title') : c.mv ? $('#progressDetail .pg-title') : $(`#${c.tab}View h2`);
   if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
   if (c.cedit) scrollToCardioForm(); else window.scrollTo({top: c.y || 0, behavior: 'instant'});
 }
@@ -2682,36 +2770,6 @@ $('#restMain').onclick=()=>{ if(restInterval) toggleRestPanel(); else startRest(
 showRest(fmtRest(restDuration));
 
 // --- Récords personales ---
-function detectPRs(entry){ return detectPRDetails(entry).map(p=>t('pr.line',p)); }
-function detectPRDetails(entry){
-  const prs=[];
-  for(const ex of entry.exercises){
-    const key=exKey(ex.name);
-    // Igual que en RÉCORDS: con carga manda el peso; sin ella, las repeticiones.
-    // Antes solo se miraba el peso, así que superar tu marca de dominadas o
-    // fondos no se celebraba nunca.
-    const conCarga=ex.sets.some(x=>x.weight>0);
-    const marca=sets=>Math.max(0,...sets.map(x=>conCarga ? (x.weight||0) : (x.reps||0)));
-    const ahora=marca(ex.sets); if(!ahora)continue;
-    const antes=Math.max(0,...sessions.filter(s=>s.id!==entry.id)
-      .flatMap(s=>s.exercises.filter(e=>exKey(e.name)===key))
-      .map(e=>marca(e.sets)));
-    const pinta=v=>conCarga ? showW(v) : `${v} ${t('set.repsPlaceholder')}`;
-    if(antes&&ahora>antes)prs.push({name:ex.name, now:pinta(ahora), before:pinta(antes)});
-  }
-  return prs;
-}
-
-// Un récord no es un guardado más: hoja propia, el valor nuevo en grande con el
-// anterior tachado al lado, y una vibración distinta de la de cada serie.
-function showPRSheet(prs, scoreLine = '') {
-  if (navigator.vibrate && localStorage.getItem('loadout-vibrate') !== 'off') navigator.vibrate([30, 40, 30]);
-  const html = `<span class="pr-eyebrow">${escapeHtml(t(prs.length > 1 ? 'pr.titleMany' : 'pr.title'))}</span>`
-    + `<ul class="pr-list">${prs.map(p => `<li><strong>${escapeHtml(p.name)}</strong>`
-      + `<span class="pr-vals"><b>${escapeHtml(p.now)}</b><s>${escapeHtml(p.before)}</s></span></li>`).join('')}</ul>`
-    + `<span class="pr-foot">${escapeHtml(t('pr.saved'))}${scoreLine ? ` ${escapeHtml(scoreLine)}` : ''}</span>`;
-  return openDialog('', { html, variant: 'pr', okText: t('pr.ok') });
-}
 function escapeHtml(v){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
 
 function renderTodayDates(){
@@ -2720,7 +2778,7 @@ function renderTodayDates(){
 renderTodayDates();
 // Solo una tarjeta nueva entra animada: antes la animación se repetía en cada
 // repintado (cambiar unidad, idioma, sincronizar) y la lista "saltaba".
-const addFresh = () => { const c = addExercise(); c.classList.add('is-new'); openOnly(c); saveDraft(); };
+const addFresh = () => { if (!cards().length) leaveResumed(); const c = addExercise(); c.classList.add('is-new'); openOnly(c); saveDraft(); };
 $('#addExercise').onclick=addFresh; $('#emptyAddExercise').onclick=addFresh; $('#homeFree').onclick=addFresh;
 $('#finishSession').onclick=finishSession;
 $('#exampleRoutine').onclick=loadExampleRoutine;
@@ -2765,25 +2823,19 @@ $('#editSave').onclick=saveEditing;
 $('#editDelete').onclick=deleteEditing;
 $('#editAddExercise').onclick=()=>{ $('#editList').insertAdjacentHTML('beforeend', esRow()); bindEditRows(); };
 $('#editDate').onchange=()=>{ if(editingSession && $('#editDate').value) editingSession.date=$('#editDate').value; };
-$('#sessionName').oninput=()=>{ if(activeSession)activeSession.name=$('#sessionName').value; openRoutinePanel($('#sessionName').value); paintRoutineHead(); saveDraft(); };
 // Cualquier tecleo en series/nombres del ejercicio persiste el borrador.
 $('#exerciseList').addEventListener('input', saveDraft);
 
-$('#sessionName').onfocus=()=>openRoutinePanel();
-$('#sessionName').onkeydown=e=>{
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if($('#routinePanel').hidden)openRoutinePanel(); moveRoutineHighlight(e.key==='ArrowDown'?1:-1); return; }
-  if(e.key==='Enter'){ const active=$('.routine-option.is-active'); e.preventDefault(); if(active) openRoutine(active.dataset.name); else pickRoutine($('#sessionName').value); return; }
-  if(e.key==='Escape') closeRoutinePanel();
-};
-$('#routineToggle').onclick=()=>{ if($('#routinePanel').hidden){ openRoutinePanel(); $('#sessionName').focus(); } else closeRoutinePanel(); };
-// Cerrar al tocar fuera del campo.
-// Dentro de la hoja la lista queda abierta; el toque en «Rutina ▾» la abre.
-document.addEventListener('click',e=>{ if(!e.target.closest('.routine-field, #routineSheet, #routineOpen')) closeRoutinePanel(); });
-$('#routineOpen').onclick=openRoutineSheet;
+$('#routineNewName').oninput=paintSheetName;
+$('#sheetName').onsubmit=e=>{ e.preventDefault(); const n=capText($('#routineNewName').value.trim()); if(!n) return;
+  if(sheetStep==='rename') pickRoutine(n); else createRoutine(n); };
+$('#sheetNew').onclick=()=>showSheetStep('new'); $('#sheetRename').onclick=()=>showSheetStep('rename'); $('#sheetOther').onclick=()=>showSheetStep('pick');
+$('#summaryDone').onclick=closeSummary;
+$('#routineOpen').onclick=()=>openRoutineSheet();
 // Lo que escribes empieza en mayúscula. Va en captura, antes que los demás oyentes,
 // para que todos lean ya el valor corregido. Mientras el teclado arma una palabra
 // (isComposing, Android) no se toca el valor: se corrige al terminarla.
-const CAP_FIELDS='#sessionName,#editName,#reName,#saveRoutineName,#cardioActivity,#cardioNote,.exercise-name,.re-move-name';
+const CAP_FIELDS='#routineNewName,#editName,#reName,#saveRoutineName,#cardioActivity,#cardioNote,.exercise-name,.re-move-name';
 function capField(el, fix=capFirst) {
   if (!el?.matches?.(CAP_FIELDS)) return;
   const v=fix(el.value); if (v===el.value) return;
@@ -2794,7 +2846,6 @@ document.addEventListener('compositionend',e=>capField(e.target),true);
 // Al salir del campo, también lo escrito todo en mayúsculas («PECHO» → «Pecho»).
 document.addEventListener('change',e=>{
   capField(e.target, e.target.id==='cardioNote' ? v=>capText(v,false) : capText);
-  if (e.target.id==='sessionName') paintRoutineHead();
 },true);
 $('#backStrength').onclick=()=>setCaptureMode('strength');
 $('#moreCardio').onclick=()=>{ $('#moreMenu').hidePopover?.(); setCaptureMode('cardio'); };
@@ -2855,7 +2906,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  nextRoutine, recordInReach, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, beatenCount, setDeltas, isDayRecord, groupByKey, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, detectPRs, personalRecords, exercisesForRender, syncDraft,
+  nextRoutine, recordInReach, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, summaryOf, canResume, draftFromSaved, resumeSession, finishSession, renderActive: () => renderActiveSession(), setActive: v => { activeSession = v; }, setDeltas, isDayRecord, groupByKey, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
   activeMs, sessionTiming, fmtDur, durDelta, strengthCurve, nextMilestone, heatWeeks,
