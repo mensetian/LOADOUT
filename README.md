@@ -21,8 +21,8 @@ Decisiones de diseño que marcan el carácter del proyecto:
 
 ## Cómo se usa
 
-1. Abres una sesión y eliges un **nombre de rutina** (*Pecho*, *Espalda y bíceps*,
-   *Pierna*…). El selector recuerda las que ya usaste, con cuándo fue la última vez.
+1. En el inicio tocas **Empezar** en una de tus rutinas, o **+ Crear rutina**: le pones nombre
+   (*Pecho*, *Espalda y bíceps*, *Pierna*…), eliges los movimientos y queda guardada.
 2. Añades movimientos y anotas peso × reps por serie. Cada serie nueva **hereda**
    los valores de la anterior, así solo cambias lo que cambia.
 3. Bajo cada ejercicio ves tu **última referencia**. Si cargas una rutina previa,
@@ -31,25 +31,29 @@ Decisiones de diseño que marcan el carácter del proyecto:
 
 ## Funcionamiento por sección
 
-### 01 · CAPTURAR
-- **Inicio «Te toca»:** arriba, la semana en curso (lunes a domingo, cada día lleno si entrenaste fuerza,
-  cardio o los dos; tocar un día te deja anotar en él) con la racha en semanas. Debajo, tu curva de fuerza
-  de borde a borde con el % que ganaste desde tu primera sesión (promedio de los movimientos con carga y
-  3+ sesiones, mejor e1RM vs el primero); tocarla lleva a PROGRESO. Después, la tarjeta «Te toca»: de las
-  rutinas con 3+ sesiones y hechas hace 1 a 42 días, la que más tiempo llevas sin hacer, con sus
-  movimientos, cuántos récords quedan a una rep y cuántos están listos para subir, y «Empezar». Al lado,
-  chips para elegir otra rutina o empezar libre, y «Ver todas las rutinas». Al final, el mapa
-  de cada día de las últimas 22 semanas con el próximo hito de racha. Bajo la semana, un interruptor
+### 01 · ENTRENAR
+- **Inicio en lista:** arriba, la semana en curso (lunes a domingo, cada día lleno si entrenaste fuerza,
+  cardio o los dos) con la racha en semanas. Debajo, «¿Qué entrenas hoy?» y tus rutinas, cada una con
+  **Empezar**: primero la que te toca (de las que tienen 3+ sesiones y hechas hace 1 a 42 días, la que más
+  tiempo llevas sin hacer; las guardadas van antes que las sueltas), después las recién creadas y el resto.
+  Se ven 4 y «Ver N rutinas más» despliega las demás. Tocar un día pasado cambia la pregunta («¿Qué
+  entrenaste el martes?») y los botones a **Anotar**. Bajo la semana, un interruptor
   «Fuerza | Cardio» (se toca o se desliza) cambia a un inicio de cardio en verde: horas totales con su
   curva, un anotador de pocos toques (actividad, minutos, esfuerzo en 5 barras), salidas por mes y las 5
   últimas.
-- **Selector de rutina** propio: filtra al escribir y muestra dos bloques —
+- **Crear una rutina** — un solo camino desde el inicio, la hoja de rutina o RUTINAS: el nombre (si ya existe,
+  la abre) y después los movimientos con series y reps, que parten de tu última vez. **Guardar y empezar** o
+  **Solo guardar**; si cierras a medias, lo armado sigue ahí.
+- **Tu fuerza** (arriba de PROGRESO) — el % que ganaste desde tu primera sesión: promedio de los movimientos
+  con carga y 3+ sesiones, mejor e1RM vs el primero. El **mapa de días** de las últimas 22 semanas, con el
+  próximo hito de racha, está en CALENDARIO.
+- **Selector de rutina** propio: muestra dos bloques —
   **PLANTILLAS** (tus planes fijos) y **RECIENTES** (rutinas deducidas de lo que ya
   entrenaste, con hace cuánto la hiciste, cuántos movimientos tenía y cuántas veces la
-  repetiste). Sigue admitiendo nombres nuevos escritos a mano.
+  repetiste). Con una sesión empezada también deja cambiarle el nombre.
 - **Plantillas de rutina** — un plan fijo (día A/B/C) que existe aunque no lo hayas
   entrenado nunca: qué movimientos, cuántas series y cuántas reps (el peso sale de tu
-  última vez). Se arman en la pestaña **RUTINAS** con las mismas tarjetas de CAPTURAR:
+  última vez). Se arman en la pestaña **RUTINAS** con las mismas tarjetas de ENTRENAR:
   plegables, con autocompletado, y se reordenan manteniendo presionada una plegada.
 - **Lo de hoy como rutina** — si al finalizar la sesión cambiaste la rutina (otro orden,
   otros movimientos o más/menos series; las reps no cuentan), el resumen trae

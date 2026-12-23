@@ -408,10 +408,6 @@ body.is-reordering .exercise-card:not(.is-dragging){filter:opacity(.5) saturate(
   .routine-card{flex-direction:column;align-items:stretch}
   .rc-actions .secondary-button{flex:1}
 }
-.onboarding{width:100%;max-width:420px;margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}
-.onboarding-steps{margin:0 0 18px;padding:0;list-style:none;counter-reset:ob;display:grid;gap:10px;text-align:left}
-.onboarding-steps li{position:relative;padding-left:30px;color:var(--muted);font:11px/1.5 var(--mono)}
-.onboarding-steps li::before{counter-increment:ob;content:counter(ob,decimal-leading-zero);position:absolute;left:0;top:0;color:var(--hot);font:700 11px var(--mono)}
 
 /* ==========================================================================
    AJUSTES · dos columnas en desktop

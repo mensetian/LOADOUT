@@ -336,71 +336,72 @@ function renderRoutinePanel() {
   $$('.routine-option',panel).forEach(b=>b.onclick=()=>openRoutine(b.dataset.name));
 }
 // «Te toca»: de las rutinas con 3+ sesiones, la que hace más días que no haces
-// (sin contar la de hoy ni las abandonadas hace más de 6 semanas). Empate: la
-// plantilla, después por nombre. Sin candidatas, null y la tarjeta no sale.
+// (sin contar la de hoy ni las abandonadas hace más de 6 semanas). Las guardadas
+// van antes: una suelta hecha 4 veces en casa le ganaba a «Piernas» con 18. Una
+// suelta sale solo si ninguna guardada cumple. Sin candidatas, null.
 const NEXT_MIN_TIMES = 3, NEXT_MAX_DAYS = 42;
 function nextRoutine(entries, today = todayKey()) {
   const days = d => Math.round((new Date(today + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
   return (entries || []).filter(r => r.name && r.date && (r.times || 0) >= NEXT_MIN_TIMES)
     .map(r => ({ ...r, days: days(r.date) })).filter(r => r.days > 0 && r.days <= NEXT_MAX_DAYS)
-    .sort((a, b) => (b.days - a.days) || ((b.planned ? 1 : 0) - (a.planned ? 1 : 0)) || a.name.localeCompare(b.name))[0] || null;
-}
-// ¿Con una rep más en tu mejor serie de la última vez batirías el récord del
-// movimiento? Con carga se mide en e1RM; sin carga, en reps (como personalRecords).
-function recordInReach(name, list = sessions) {
-  const key = exKey(name); if (!key) return false;
-  const hist = [...(list || [])].filter(s => s?.date).sort((a, b) => a.date.localeCompare(b.date))
-    .flatMap(s => (s.exercises || []).filter(e => exKey(e.name) === key && e.sets?.length));
-  const last = hist.at(-1); if (!last) return false;
-  const loaded = last.sets.some(x => x.weight > 0);
-  const score = x => loaded ? (x.weight > 0 ? e1rm(x) : 0) : (x.reps || 0);
-  const best = last.sets.reduce((b, x) => score(x) > (b ? score(b) : 0) ? x : b, null); if (!best) return false;
-  const record = Math.max(0, ...hist.filter(e => e.sets.some(x => x.weight > 0) === loaded).flatMap(e => e.sets.map(score)));
-  return score({ ...best, reps: (best.reps || 0) + 1 }) > record;
+    .sort((a, b) => ((b.planned ? 1 : 0) - (a.planned ? 1 : 0)) || (b.days - a.days) || a.name.localeCompare(b.name))[0] || null;
 }
 const routineMoves = name => ((planFor(name)?.exercises) || lastSessionByRoutine(name)?.exercises || []).map(e => (e.name || '').trim()).filter(Boolean);
-// «Antes de empezar», debajo del póster: la tarjeta «Te toca» y chips con el
-// resto (plantillas y las 5 recientes; las demás, en «Ver todas las rutinas»).
-const HOME_RECENT = 5;
+// Orden de la lista del inicio: la que toca, las guardadas que aún no entrenas
+// (recién creadas: tienen que verse) y el resto como viene (guardadas y sueltas).
+function homeOrder(entries, nextName) {
+  const rank = r => r.name === nextName ? 0 : r.planned && !r.date ? 1 : 2;
+  return entries.map((r, i) => [r, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+}
+// «Antes de empezar»: una pregunta, tus rutinas con «Empezar» y «Crear rutina».
+// Se ven 4; el resto se despliega ahí mismo.
+const HOME_ROWS = 4;
+let homeAll = false;
 function renderHome() {
   const box = $('#homeNext'); if (!box) return;
-  const entries = routineEntries(), next = nextRoutine(entries);
-  // Ya entrenaste: lo de hoy toma el lugar de la tarjeta grande (y del póster, por
-  // CSS) y «Te toca» queda en una línea. Pasada la medianoche sigue hasta las 4.
-  const today = [...sessions].filter(s => s.date === todayKey() || (new Date().getHours() < 4 && canResume(s)))
+  const day = activeSession?.date || todayKey(), past = day !== todayKey(), entries = routineEntries();
+  const btn = (act, label, cls = 'home-more') => `<button type="button" class="${cls}" data-act="${act}">${label}</button>`;
+  // Ya entrenaste: lo de hoy va arriba. Pasada la medianoche sigue hasta las 4.
+  const today = past ? null : [...sessions].filter(s => s.date === todayKey() || (new Date().getHours() < 4 && canResume(s)))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
-  const plans = entries.filter(r => r.planned), recent = entries.filter(r => !r.planned).slice(0, HOME_RECENT);
-  const nextKey = next?.name.toLowerCase();
-  const others = [...plans, ...recent].filter(r => r.name.toLowerCase() !== nextKey && r.name.toLowerCase() !== today?.name.trim().toLowerCase());
-  document.body.classList.toggle('trained-today', !!today);
-  let html = '';
+  const doneKey = (today?.name || '').trim().toLowerCase();
+  const left = entries.filter(r => !today || r.name.toLowerCase() !== doneKey);
+  const next = past ? null : nextRoutine(left), big = next && !today;
+  const weekday = new Intl.DateTimeFormat(dateLocale(), { weekday: 'long' }).format(new Date(day + 'T12:00'));
+  let html = past ? `<div class="home-past" role="status"><span>${t('home.past', { d: escapeHtml(`${weekday} ${Number(day.slice(8))}`) })}</span>${btn('today', t('session.backToTodayBtn'), 'home-pill')}</div>` : '';
   if (today) {
     const m = summaryOf(today);
     const pills = [today.durationSec ? fmtDur(today.durationSec) : '', setsLabel(m.sets), m.prs.length ? `★ ${countLabel('home.prs', m.prs.length)}` : ''].filter(Boolean);
-    html += `<article class="home-next is-done"><p class="hn-k">✓ ${t(today.date === todayKey() ? 'home.doneToday' : 'home.doneLast')}</p><h2 class="hn-name">${escapeHtml((today.name || '').trim() || t('history.unnamed'))}</h2>`
-      + `<div class="hn-pills">${pills.map(p => `<span>${escapeHtml(p)}</span>`).join('')}</div><div class="hn-two"><button type="button" data-act="summary">${t('home.seeSummary')}</button><button type="button" data-act="resume">${t('resume.short')}</button></div></article>`
-      + (next ? `<div class="home-mini"><div><small>${t('home.nextUp')}</small><b>${escapeHtml(next.name)}</b></div><button type="button" data-name="${escapeHtml(next.name)}">${t('home.start')}</button></div>` : '');
-  } else if (next) {
-    const moves = routineMoves(next.name), reach = moves.filter(m => recordInReach(m)).length, up = moves.filter(m => progressionFor(m)).length;
-    const pills = moves.slice(0, 5).map(m => `<span>${escapeHtml(m)}</span>`).join('') + (moves.length > 5 ? `<span>+${moves.length - 5}</span>` : '');
-    const hints = [reach ? t(reach === 1 ? 'home.reach1' : 'home.reach', { n: reach }) : '', up ? t(up === 1 ? 'home.up1' : 'home.up', { n: up }) : ''].filter(Boolean);
-    html += `<article class="home-next"><p class="hn-k">${t(next.days === 1 ? 'home.due1' : 'home.due', { n: next.days })}</p><h2 class="hn-name">${escapeHtml(next.name)}</h2>`
-      + (pills ? `<div class="hn-pills">${pills}</div>` : '') + (hints.length ? `<p class="hn-hint">${hints.map(h => `<span>${h}</span>`).join('')}</p>` : '')
-      + `<button type="button" class="hn-go" data-name="${escapeHtml(next.name)}">${t('home.start')} <span aria-hidden="true">›</span></button></article>`;
+    html += `<article class="home-done"><p>✓ ${t(today.date === todayKey() ? 'home.doneToday' : 'home.doneLast')}</p><h1>${escapeHtml((today.name || '').trim() || t('history.unnamed'))}</h1><p>${pills.map(escapeHtml).join(' · ')}</p>`
+      + `<div class="hn-two">${btn('summary', t('home.seeSummary'), '')}${btn('resume', t('resume.short'), '')}</div></article>`;
   }
-  const chip = (cls, attrs, b, s) => `<button type="button" class="home-chip${cls}" ${attrs}><b>${b}</b><span>${s}</span></button>`;
-  const chips = others.map(r => chip('', `data-name="${escapeHtml(r.name)}"`, escapeHtml(r.name), r.date ? daysAgoLabel(r.date) : t('routine.neverTrained'))).join('')
-    + chip(' is-free', 'data-act="free"', t('home.libre'), t('home.libreSub'));
-  html += `<h2 class="home-h">${t(next ? 'home.other' : 'home.pick')}</h2><div class="home-chips">${chips}</div>`
-    + (entries.length ? `<button type="button" class="home-all" data-act="all">${t('home.all')}</button>` : '');
+  if (!entries.length) {
+    html += (today ? '' : `<h1 class="home-title">${t('home.first')}</h1>`) + `<p class="home-sub">${t('home.firstSub')}</p>${btn('create', `+ ${t('home.create')}`, 'sheet-cta')}`
+      + btn('example', t('onboard.try')) + btn('free', t(past ? 'home.freePast' : 'home.free'));
+  } else {
+    if (!today) html += `<h1 class="home-title">${past ? t('home.titlePast', { d: escapeHtml(weekday) }) : t('home.title')}</h1>`;
+    const go = t(past ? 'home.log' : 'home.start');
+    // La fila entera es el botón: «Empezar» es su cara, no otro botón adentro.
+    const row = r => {
+      const isNew = r.planned && !r.date, isNext = r.name === next?.name, moves = isNext && big ? routineMoves(r.name) : [];
+      const tag = isNext ? t(!big ? 'home.nextUp' : next.days === 1 ? 'home.due1' : 'home.due', { n: next.days }) : isNew ? `✓ ${t('home.isNew')}` : '';
+      const meta = moves.length ? escapeHtml(moves.slice(0, 3).join(' · ')) + (moves.length > 3 ? ` +${moves.length - 3}` : '')
+        : `${countLabel('home.moves', r.moves)} · ${r.date ? daysAgoLabel(r.date) : t('routine.neverTrained')}`;
+      return `<button type="button" class="home-row${isNext && big ? ' is-due' : isNew ? ' is-new' : ''}" data-name="${escapeHtml(r.name)}"><span class="hr-txt">${tag ? `<em>${tag}</em>` : ''}<b>${escapeHtml(r.name)}</b><small>${meta}</small></span><span class="home-pill">${go}</span></button>`;
+    };
+    const list = homeOrder(left, next?.name), rest = big ? list.slice(1) : list;
+    const max = (big ? HOME_ROWS - 1 : HOME_ROWS) + (rest.some(r => r.planned && !r.date) ? 1 : 0), hidden = rest.length - max;
+    html += (big ? row(list[0]) : '') + `<div class="home-lh"><h2>${t(big ? 'home.other' : 'home.yours')}</h2>${btn('create', `+ ${t('home.create')}`, 'home-new')}</div>`
+      + (homeAll ? rest : rest.slice(0, max)).map(row).join('')
+      + (hidden > 0 ? btn('all', homeAll ? `${t('home.less')} ▴` : `${countLabel('home.more', hidden)} ▾`) : '')
+      + btn('free', t(past ? 'home.freePast' : 'home.free'));
+  }
   box.innerHTML = html;
   $$('[data-name]', box).forEach(b => b.onclick = () => openRoutine(b.dataset.name));
-  $$('[data-act]', box).forEach(b => b.onclick = () => { const a = b.dataset.act;
-    if (a === 'free') addFresh(); else if (a === 'summary') openSummary(today.id, !!planFor(today.name) && routineChanged(today)); else if (a === 'resume') resumeSession(today.id); else openRoutineSheet('pick'); });
-  // Sin rutinas, la ayuda de primeros pasos ocupa el lugar de los chips (el cardio va por el interruptor).
-  box.hidden = !entries.length && !today;
-  const ob = $('#onboarding'); if (ob) ob.hidden = !box.hidden;
-  const free = $('#homeFree'); if (free) free.hidden = !box.hidden;
+  const acts = { create: () => openCreate(), free: addFresh, example: loadExampleRoutine, today: () => setSessionDate(todayKey()), resume: () => resumeSession(today.id),
+    all: () => { homeAll = !homeAll; renderHome(); $('[data-act="all"]', box)?.focus({ preventScroll: true }); },
+    summary: () => openSummary(today.id, !!planFor(today.name) && routineChanged(today)) };
+  $$('[data-act]', box).forEach(b => b.onclick = () => acts[b.dataset.act]());
 }
 // Abrir una rutina carga sus movimientos, venga el plan de estar guardado o de
 // la última sesión. Un solo gesto, un solo resultado: por eso desapareció el
@@ -437,34 +438,19 @@ function pickRoutine(name) {
 }
 // Hoja de rutina: un <dialog> con un paso a la vez. Antes un solo campo buscaba y
 // creaba, y nada decía que lo escrito era una rutina nueva.
-//   pick: la lista y «Crear rutina nueva» · new: solo el nombre
+//   pick: la lista y «Crear rutina nueva» (abre openCreate, en routines.js)
 //   acts: con la sesión empezada, cambiarle el nombre o elegir otra · rename
 let sheetStep = 'pick';
 function showSheetStep(step) {
   sheetStep = step;
-  const name = $('#sessionName').value.trim(), naming = step === 'new' || step === 'rename', input = $('#routineNewName');
-  $('#sheetTitle').textContent = step === 'acts' ? (name || t('head.pickRoutine')) : t({ pick: 'sheet.pick', new: 'sheet.new', rename: 'sheet.rename' }[step]);
+  const name = $('#sessionName').value.trim(), naming = step === 'rename', input = $('#routineNewName');
+  $('#sheetTitle').textContent = step === 'acts' ? (name || t('head.pickRoutine')) : t(naming ? 'sheet.rename' : 'sheet.pick');
   $('#sheetPick').hidden = step !== 'pick'; $('#sheetActs').hidden = step !== 'acts'; $('#sheetName').hidden = !naming;
   if (step === 'pick') renderRoutinePanel();
-  if (naming) { input.value = step === 'rename' ? name : ''; paintSheetName(); input.focus(); } else $('#routineSheet').focus();
+  if (naming) { input.value = name; paintSheetName(); input.focus(); } else $('#routineSheet').focus();
 }
-// El botón dice qué va a pasar con lo escrito; si ya existe, la abre en vez de duplicarla.
 const knownRoutine = n => routineEntries().find(r => r.name.toLowerCase() === n.trim().toLowerCase());
-function paintSheetName() {
-  const n = $('#routineNewName').value.trim(), old = sheetStep === 'new' && n && knownRoutine(n);
-  $('#routineNameOk').disabled = !n;
-  $('#routineNameOk').textContent = sheetStep === 'rename' ? t('sheet.saveName') : !n ? t('home.start') : t(old ? 'sheet.open' : 'sheet.start', { name: old ? old.name : n });
-  $('#routineNameHint').hidden = !old;
-}
-async function createRoutine(name) {
-  const old = knownRoutine(name); if (old) return openRoutine(old.name);
-  closeRoutineSheet();
-  if (cards().length && !(await showConfirm(t('sheet.newConfirm', { name }), { danger: true, okText: t('routine.loadOk') }))) return;
-  leaveResumed(); listEl().innerHTML = ''; $('#sessionName').value = name; activeSession.name = name; paintRoutineHead();
-  addFresh();
-  const f = $('.exercise-name', cards()[0]); f.placeholder = t('sheet.firstMove'); f.focus();
-  $('.ac-panel', cards()[0]).hidden = true; // la lista tapaba la tarjeta: sale al escribir
-}
+function paintSheetName() { $('#routineNameOk').disabled = !$('#routineNewName').value.trim(); }
 function openRoutineSheet(step) {
   const d=$('#routineSheet'); if(!d) return;
   if(!d.open) d.showModal();
@@ -1661,10 +1647,11 @@ function paintDateChip() {
   const fd = $('#finishSessionDate');
   if (fd) { fd.hidden = hoy; fd.textContent = ` · ${dateShort(d).toUpperCase()}`; }
   paintPickedDay();
+  if (!cards().length) renderHome(); // la pregunta y los botones dicen qué día se anota
 }
 function paintPickedDay() {
   const d = activeSession?.date, hoy = !d || d === todayKey();
-  $$('#streakWeek .wd, #homeWrow .hw-c, #homeHeat .hh-c[data-date]').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
+  $$('#streakWeek .wd, #homeWrow .hw-c').forEach(b => b.classList.toggle('is-picked', !hoy && b.dataset.date === d));
 }
 // Única puerta para cambiar el día de la captura (chip, ×, franja, semana).
 // `_datePicked` distingue un día elegido del "hoy" con que nace toda sesión:
@@ -1911,17 +1898,26 @@ function heatWeeks(dates, now = new Date()) {
 }
 const monthShort = k => new Date(k + 'T12:00').toLocaleDateString(dateLocale(), { month: 'short' }).replace('.', '');
 let homeCurve = null, homeDrawn = false, homeRO = null;
-// «Antes de empezar», arriba (renderHome pinta la tarjeta y los chips): la semana
-// con la racha fija en la cabecera (#homeWrow), el póster (curva de fuerza) en #homeWeek; el mapa de días, abajo en #homeHeat.
-function renderHomePoster() {
-  const box = $('#homeWeek'), heat = $('#homeHeat'), wrow = $('#homeWrow'); if (!box || !heat || !wrow) return;
-  const dates = trainedDates();
-  document.body.classList.toggle('has-poster', dates.length > 0);
-  if (!dates.length) { box.innerHTML = ''; heat.innerHTML = ''; wrow.innerHTML = ''; homeCurve = null; return; }
-  const n = weekStreak(), curve = strengthCurve(sessions);
+// Arriba de PROGRESO: cuánto más fuerte eres desde tu primera sesión. Vivía en el
+// inicio y se leía como la racha; aquí está entre lo que mide.
+function renderStrengthPoster() {
+  const box = $('#strengthPoster'); if (!box) return;
+  const curve = strengthCurve(sessions);
   homeCurve = curve.points.length >= 2 ? curve : null;
   const sinceD = curve.since && new Date(curve.since + 'T12:00');
   const month = sinceD ? sinceD.toLocaleDateString(dateLocale(), sinceD.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' }) : '';
+  const head = homeCurve
+    ? `<span class="hp-txt"><span class="hp-big">+${curve.pct}<small> %</small></span><span class="hp-sub">${t('home.since', { m: escapeHtml(month) })}</span><span class="hp-note">${t('home.curveNote')}</span></span>`
+    : `<span class="hp-txt"><span class="hp-sub">${t('home.noCurve')}</span></span>`;
+  box.innerHTML = `<div class="home-poster${homeCurve ? '' : ' is-flat'}"><svg class="hp-svg" aria-hidden="true"></svg><span class="hp-ov">${head}</span></div>`;
+  const svg = box.querySelector('.hp-svg');
+  homeRO?.disconnect(); homeRO = new ResizeObserver(() => drawPoster(svg)); homeRO.observe(svg);
+}
+// La semana con la racha, fija en la cabecera del inicio (#homeWrow).
+function renderHomeWeek() {
+  const wrow = $('#homeWrow'); if (!wrow) return;
+  if (!trainedDates().length) { wrow.innerHTML = ''; return; }
+  const n = weekStreak();
   const flame = `<svg viewBox="0 0 92 112" aria-hidden="true"><defs><linearGradient id="hpFlame" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:var(--hot)"/><stop offset="1" style="stop-color:var(--gold)"/></linearGradient></defs><path fill="url(#hpFlame)" d="M46 4c6 18 30 30 30 60a30 30 0 0 1-60 0c0-14 7-22 14-28 0 12 6 19 12 19-6-14-6-34 4-51z"/></svg>`;
   // Semana en curso: tocar un día no futuro es anotar ese día (pickWeekDay).
   const kindName = k => t(k === 'both' ? 'streak.both' : k === 'cardio' ? 'capture.cardio' : 'capture.strength');
@@ -1933,10 +1929,12 @@ function renderHomePoster() {
   const streak = n ? `<b>${n}</b><small>${t('home.wk')}</small>` : `<small class="is-cold">${t('home.cold')}</small>`;
   const streakAria = n ? `${n} ${t(n === 1 ? 'home.week1' : 'home.weeks')}` : t('home.cold');
   const week = `<div class="home-wrow"><div class="hw-ds">${days}</div><div class="hw-st" role="img" aria-label="${escapeHtml(streakAria)}">${flame}${streak}</div></div>`;
-  const head = homeCurve
-    ? `<span class="hp-txt"><span class="hp-big">+${curve.pct}<small> %</small></span><span class="hp-sub">${t('home.since', { m: escapeHtml(month) })}</span></span>`
-    : `<span class="hp-txt"><span class="hp-sub">${t('home.noCurve')}</span></span>`;
-  const label = homeCurve ? t('home.posterAria', { pct: curve.pct, m: month }) : t('home.noCurve');
+  wrow.innerHTML = week;
+  $$('.hw-c', wrow).forEach(b => b.onclick = () => { if (!b.disabled) pickWeekDay(b.dataset.date); });
+}
+// Mapa de días de CALENDARIO, entre la racha y los meses. Los colores son los de su leyenda.
+function heatHtml() {
+  const dates = trainedDates(), n = weekStreak();
   // Mapa: columnas = semanas, filas = lunes→domingo.
   const lifted = new Set(sessions.map(s => s.date)), moved = new Set(cardio.map(c => c.date));
   const weeks = heatWeeks(dates), tKey = todayKey(), curMon = mondayKey(new Date()), letters = t('week.days').split(' ');
@@ -1955,16 +1953,9 @@ function renderHomePoster() {
         cells += `<button type="button" class="${cls}" data-date="${k}" aria-label="${escapeHtml(lbl)}"></button>`; }
       else cells += `<i class="${cls}"></i>`; } }
   const ms = nextMilestone(n);
-  wrow.innerHTML = week;
-  box.innerHTML = `<button type="button" class="home-poster${homeCurve ? '' : ' is-flat'}" aria-label="${escapeHtml(label)}"><svg class="hp-svg" aria-hidden="true"></svg><span class="hp-ov">${head}</span></button>`;
-  heat.innerHTML = `<h2 class="home-h">${t('home.heatTitle', { n: weeks.length })}</h2>`
+  return `<section class="cal-heat"><h3 class="home-h">${t('home.heatTitle', { n: weeks.length })}</h3>`
     + `<div class="home-heat" style="--hw:${weeks.length}">${cells}</div>`
-    + `<p class="hh-leg"><span><i class="is-strength"></i>${t('home.strength')}</span><span><i class="is-cardio"></i>${t('home.cardio')}</span>${ms ? `<span class="hh-ms">${t('home.milestone', { n: ms.weeks, date: escapeHtml(dateShort(ms.date)) })}</span>` : ''}</p>`;
-  box.querySelector('.home-poster').onclick = () => $('.tab[data-view="progress"]')?.click();
-  $$('.hw-c', wrow).forEach(b => b.onclick = () => { if (!b.disabled) pickWeekDay(b.dataset.date); });
-  $$('.home-heat button', heat).forEach(b => b.onclick = () => b.dataset.day ? openDay(b.dataset.day) : pickWeekDay(b.dataset.date));
-  const svg = box.querySelector('.hp-svg');
-  homeRO?.disconnect(); homeRO = new ResizeObserver(() => drawPoster(svg)); homeRO.observe(svg);
+    + (ms ? `<p class="hh-leg">${t('home.milestone', { n: ms.weeks, date: escapeHtml(dateShort(ms.date)) })}</p>` : '') + '</section>';
 }
 // Se dibuja al ancho real; el ResizeObserver lo redibuja al girar o al hacerse
 // visible (con el panel oculto mide 0 y no dibuja nada).
@@ -2027,7 +2018,7 @@ function renderStreak() {
     const label=escapeHtml(d.trained?`${pick} · ${kindName(d.kind)}`:pick);
     return `<button type="button" class="${cls}" data-date="${d.key}" title="${label}" aria-label="${label}"${d.future?' disabled':''}>${d.letter}</button>`;
   }).join('');
-  renderHomePoster();
+  renderHomeWeek();
   paintPickedDay();
   week.setAttribute('aria-label',t('streak.week',{n:trained}));
   // Sin racha no se muestra un "0": el hueco lo aprovecha mejor la invitación,
@@ -2199,9 +2190,10 @@ function renderCalendar() {
     const open=calYearsOpen.has(y);
     return `<details class="cal-year" data-y="${y}"${open?' open':''}><summary class="mh"><b>${y}</b><span>${countLabel('cal.days',n)} · <b class="k">${ms}</b> ${t('cal.strengthLc')} · <b class="g">${mc}</b> ${t('cal.cardioLc')}</span></summary><div class="cal-year-body">${open?older[y].map(([a,b])=>monthBlock(a,b)).join(''):''}</div></details>`;
   });
-  root.innerHTML=hero+legend+out.join('')+years.join('');
+  root.innerHTML=hero+legend+heatHtml()+out.join('')+years.join('');
   const bind=el=>$$('.cd[data-day]',el).forEach(b=>b.onclick=()=>openDay(b.dataset.day));
   bind(root);
+  $$('.home-heat button',root).forEach(b=>b.onclick=()=>b.dataset.day?openDay(b.dataset.day):pickWeekDay(b.dataset.date));
   $$('.cal-year',root).forEach(det=>det.ontoggle=()=>{ const y=det.dataset.y, body=$('.cal-year-body',det);
     if(det.open){ calYearsOpen.add(y); if(!body.innerHTML){ body.innerHTML=older[y].map(([a,b])=>monthBlock(a,b)).join(''); bind(body); } }
     else calYearsOpen.delete(y); });
@@ -2585,11 +2577,11 @@ addEventListener('popstate', async () => {
 });
 // Lo que se toca sin ser <button>: Enter o espacio hacen lo mismo que el toque.
 const tapable = (el, fn) => { el.onclick = fn; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }; };
-function populateProgress() { renderGlobalStats(); renderProgress(); }
+function populateProgress() { renderStrengthPoster(); renderGlobalStats(); renderProgress(); }
 function renderProgress() {
   const list = $('#progressList'), detail = $('#progressDetail'); if (!list) return;
   const all = moveStats(), open = progressKey && all.find(m => m.key === progressKey);
-  list.hidden = !!open; detail.hidden = !open;
+  list.hidden = !!open; detail.hidden = !open; $('#strengthPoster').hidden = !!open;
   $('#progressView').classList.toggle('is-detail', !!open);
   if (open) return renderMoveDetail(open);
   const many = all.filter(m => m.hist.length >= 2).sort((a,b) => b.hist.length - a.hist.length);
@@ -2779,9 +2771,8 @@ renderTodayDates();
 // Solo una tarjeta nueva entra animada: antes la animación se repetía en cada
 // repintado (cambiar unidad, idioma, sincronizar) y la lista "saltaba".
 const addFresh = () => { if (!cards().length) leaveResumed(); const c = addExercise(); c.classList.add('is-new'); openOnly(c); saveDraft(); };
-$('#addExercise').onclick=addFresh; $('#emptyAddExercise').onclick=addFresh; $('#homeFree').onclick=addFresh;
+$('#addExercise').onclick=addFresh; $('#emptyAddExercise').onclick=addFresh;
 $('#finishSession').onclick=finishSession;
-$('#exampleRoutine').onclick=loadExampleRoutine;
 // Cambiar de unidad no toca el historial (siempre en kg): basta repintar, pero
 // hay que reinterpretar lo ya tecleado, que estaba en la unidad anterior.
 function setUnit(next) {
@@ -2828,14 +2819,14 @@ $('#exerciseList').addEventListener('input', saveDraft);
 
 $('#routineNewName').oninput=paintSheetName;
 $('#sheetName').onsubmit=e=>{ e.preventDefault(); const n=capText($('#routineNewName').value.trim()); if(!n) return;
-  if(sheetStep==='rename') pickRoutine(n); else createRoutine(n); };
-$('#sheetNew').onclick=()=>showSheetStep('new'); $('#sheetRename').onclick=()=>showSheetStep('rename'); $('#sheetOther').onclick=()=>showSheetStep('pick');
+  pickRoutine(n); };
+$('#sheetNew').onclick=()=>{ closeRoutineSheet(); openCreate(); }; $('#sheetRename').onclick=()=>showSheetStep('rename'); $('#sheetOther').onclick=()=>showSheetStep('pick');
 $('#summaryDone').onclick=closeSummary;
 $('#routineOpen').onclick=()=>openRoutineSheet();
 // Lo que escribes empieza en mayúscula. Va en captura, antes que los demás oyentes,
 // para que todos lean ya el valor corregido. Mientras el teclado arma una palabra
 // (isComposing, Android) no se toca el valor: se corrige al terminarla.
-const CAP_FIELDS='#routineNewName,#editName,#reName,#saveRoutineName,#cardioActivity,#cardioNote,.exercise-name,.re-move-name';
+const CAP_FIELDS='#routineNewName,#crNameInput,#crFind,#editName,#reName,#saveRoutineName,#cardioActivity,#cardioNote,.exercise-name,.re-move-name';
 function capField(el, fix=capFirst) {
   if (!el?.matches?.(CAP_FIELDS)) return;
   const v=fix(el.value); if (v===el.value) return;
@@ -2906,7 +2897,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:')navigator.service
 // nivel superior no quedan colgadas de `window`, así que hay que exponerlas a
 // mano para poder probarlas desde fuera. Es solo un objeto: no cambia la app.
 window.LOADOUT_TEST = {
-  nextRoutine, recordInReach, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, summaryOf, canResume, draftFromSaved, resumeSession, finishSession, renderActive: () => renderActiveSession(), setActive: v => { activeSession = v; }, setDeltas, isDayRecord, groupByKey, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, personalRecords, exercisesForRender, syncDraft,
+  nextRoutine, homeOrder, weeksFrom, weeksHistory, calMonth, e1rm, exKey, getLastExercise, addSet, suggestionFor, planFromSession, sameStructure, routineChanged, progressionFor, moveStats, compareSets, summaryOf, canResume, draftFromSaved, resumeSession, finishSession, renderActive: () => renderActiveSession(), setActive: v => { activeSession = v; }, setDeltas, isDayRecord, groupByKey, getActive: () => activeSession, refreshReady, refreshSetNumbers, clearSet, planFromScreen, headStats, restFill, swipeDecision, swipeOffset, toUnit, fromUnit, toDisplay, mergeTemplates, personalRecords, exercisesForRender, syncDraft,
   mergeDeleted, applyDeleted, draftInProgress, collectSession,
   capFirst, capText, getSessions: () => sessions, setSessions: v => { sessions = v; },
   activeMs, sessionTiming, fmtDur, durDelta, strengthCurve, nextMilestone, heatWeeks,

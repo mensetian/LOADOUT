@@ -115,7 +115,6 @@ body.dark .set-row .set-weight,body.dark .set-row .set-reps,body.dark .set-numbe
 .sheet-cta:disabled{background:var(--panel2);color:var(--muted);cursor:default}
 #sheetName label{display:block;margin-bottom:8px;font:600 16px var(--display)}
 #routineNewName{width:100%;min-height:60px;margin-bottom:12px;padding:0 16px;border:2px solid var(--hot);border-radius:16px;background:var(--bg);color:var(--ink);font:600 20px var(--display);outline-offset:2px}
-#routineNameHint{margin:0 0 12px;color:var(--muted);font:15px var(--display)}
 /* Entrenar fuerza: la cabecera reemplaza al título; con movimientos, lo global se esconde. */
 body.on-entrenar #sessionView>.section-heading,#sessionView .routine-bar{display:none}
 body.on-entrenar .topbar,body.on-entrenar #streakBar,body.on-entrenar #backupAlert{display:none}
@@ -176,9 +175,9 @@ body.has-restbar .app-shell{padding-bottom:calc(var(--botnav) + var(--safe-b) + 
 .add-exercise>span:first-child{color:var(--hot)}
 
 /* --- Etapa 3 · Antes de empezar: el estado vacío de Entrenar (fuerza y cardio) --- */
-.home-panel,.home-title{display:none}
+.home-panel{display:none}
 body.on-home .home-panel{display:block;margin-bottom:18px}
-body.on-home .home-title{display:block;margin:0;font:600 clamp(24px,7vw,30px)/1.15 var(--display);letter-spacing:-.02em}
+.home-title{font:600 clamp(24px,7vw,30px)/1.15 var(--display);letter-spacing:-.02em}
 /* La marca vuelve al inicio: isotipo naranja (sin el nombre, pedido de Seba), en la fila del ⋯; durante la sesión la cabecera es de la sesión. */
 .home-brand{display:none}
 /* Inicio: logo y «Hoy» en una fila con el ⋯; debajo, fija con la cabecera, la semana con la racha. */
@@ -186,7 +185,6 @@ body.on-home .home-title{display:block;margin:0;font:600 clamp(24px,7vw,30px)/1.
 body.on-home .home-brand{display:flex;align-items:center;min-height:var(--tap);margin:0}
 body.on-home .session-head{flex-wrap:wrap;row-gap:8px}
 body.on-home .sh-left{flex:1;flex-flow:row wrap;align-items:center;gap:2px 12px}
-body.on-home .home-title{flex-basis:100%}
 body.on-home .session-head .date-chip:not(.is-past){color:var(--ink);font:600 16px var(--display)}
 body.on-home .home-wslot{display:block;flex-basis:100%}
 .home-wslot:empty{display:none!important}
@@ -196,7 +194,7 @@ body.on-home .home-wslot{display:block;flex-basis:100%}
 /* En escritorio el isotipo ya está en el riel. */
 @media(min-width:1024px){body.on-home .home-brand{display:none}}
 /* Lo de fuerza del inicio solo en Fuerza; en Cardio van su póster, el anotador y sus listas. */
-body.is-cardio :is(#homeWeek,#homeNext,#onboarding,#homeFree,.home-title){display:none!important}
+body.is-cardio #homeNext{display:none!important}
 .home-cpost,#cardioLists,.home-tail{display:none}
 body.on-home .home-tail{display:block}
 body.on-home.is-cardio :is(.home-cpost,#cardioLists){display:block}
@@ -252,17 +250,11 @@ body.on-entrenar:not(.has-moves) #routineOpen{display:none}
 body:not(.has-moves) #addExercise{display:none}
 .home-h{margin:18px 0 10px;font:600 20px var(--display)}
 .home-lab{margin:16px 4px 6px;color:var(--muted);font:13px var(--display)}
-.home-all{display:block;min-height:var(--tap);margin:6px auto 0;padding:0 16px;border:0;background:none;color:var(--hot);font:600 15px var(--display);cursor:pointer}
-.home-panel .onboarding{max-width:none;margin-top:12px;padding:16px;border:0;border-radius:20px;background:var(--panel);text-align:left}
-.home-panel .onboarding-steps li{font:13px/1.5 var(--display)}.home-panel .onboarding-steps li::before{font:700 13px var(--display)}
-.ghostbtn{display:block;width:100%;min-height:56px;margin-top:14px;border:2px dashed var(--line);border-radius:20px;background:none;color:var(--muted);font:600 16px var(--display);cursor:pointer}
-.ghostbtn:hover{color:var(--ink)}
 .home-warn{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin-top:12px;padding:12px 12px 12px 16px;border:0;border-radius:18px;background:color-mix(in srgb,var(--red) 16%,var(--panel));color:var(--ink);font:14px var(--display);text-align:left;cursor:pointer}
 .home-warn.is-critical{box-shadow:inset 0 0 0 2px var(--red)}
 .hb-action{flex:none;display:inline-flex;align-items:center;min-height:var(--tap);padding:0 16px;border-radius:999px;background:var(--red);color:var(--on-hot);font:700 13px var(--display)}
 /* Póster de inicio: curva de fuerza de borde a borde, % gigante y racha; debajo el mapa de días. */
-body.has-poster .home-title{display:none!important}
-.home-poster{position:relative;display:block;width:100%;height:270px;margin-top:12px;padding:0;border:0;border-radius:24px;overflow:hidden;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.home-poster{position:relative;display:block;width:100%;height:270px;margin-top:12px;padding:0;border:0;border-radius:24px;overflow:hidden;background:var(--panel);color:var(--ink);font:inherit;text-align:left;}
 @media (max-width:720px){.home-poster{width:calc(100% + 34px);margin:12px -17px 0;border-radius:0}}
 .home-poster:active{transform:none}
 .hp-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -286,10 +278,8 @@ button.hh-c{cursor:pointer}
 .hh-c.is-both{background:linear-gradient(135deg,var(--hot) 50%,var(--ok) 50%)}
 .hh-c.is-future{background:transparent}
 .hh-c.is-today{outline:1.5px solid var(--ink);outline-offset:0}
-.hh-c.is-picked{outline:2px solid var(--hot);outline-offset:1px}
 .hh-leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0 0;color:var(--muted);font:13px var(--display)}
 .hh-leg span{display:inline-flex;align-items:center;gap:6px}.hh-leg i{width:11px;height:11px;border-radius:3px}
-.hh-ms{margin-left:auto}
 @media (prefers-reduced-motion:reduce){.hp-line.is-anim{animation:none;stroke-dashoffset:0}}
 
 /* --- Etapa 4 · el marco: sin barra vieja en el teléfono, aviso de respaldo en tarjeta, títulos como Entrenar --- */
@@ -440,19 +430,6 @@ button.hh-c{cursor:pointer}
 .hw-st b{color:var(--ink);font:700 22px/1 var(--display)}
 .hw-st small{font:13px var(--display)}
 .hw-st small.is-cold{max-width:64px;text-align:center;line-height:1.2}
-.home-next{margin-top:14px;padding:16px;border-radius:24px;background:var(--hot);color:var(--on-hot)}
-.hn-k{margin:0;font:600 13px var(--display);opacity:.85}
-.hn-name{margin:2px 0 8px;font:700 28px/1.05 var(--display);letter-spacing:-.02em;overflow-wrap:anywhere}
-.hn-pills{display:flex;flex-wrap:wrap;gap:6px}
-.hn-pills span{padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--on-hot) 14%,transparent);font:600 13px var(--display)}
-.hn-hint{display:flex;flex-wrap:wrap;gap:4px 12px;margin:10px 0 0;font:600 14px var(--display)}
-.hn-go{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;margin-top:12px;padding:0 20px;border:0;border-radius:99px;background:color-mix(in srgb,var(--hot) 18%,#0d0e12);color:color-mix(in srgb,var(--hot) 45%,#fff);font:700 17px var(--display);cursor:pointer}
-.hn-go:focus-visible{outline-color:var(--on-hot)}
-.home-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -17px;padding:2px 17px 4px}
-.home-chip{flex:none;max-width:70vw;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.home-chip b{display:block;font:600 15px var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.home-chip span{font:13px var(--display);color:var(--muted);white-space:nowrap}
-.home-chip:focus-visible{outline-offset:-2px}
 
 /* Salida recién editada: un destello verde al volver a la lista. */
 .is-flash{animation:cardioFlash 1.4s ease-out}
@@ -481,10 +458,55 @@ body.on-summary :is(.railnav,.topbar,#streakBar,#backupAlert){display:none}
 .sm-foot{position:sticky;bottom:0;margin:18px 0 0;padding:12px 0 calc(16px + var(--safe-b));border-top:1px solid var(--line);background:var(--bg)}
 .sm-two,.hn-two{display:flex;gap:8px;margin-top:8px}.sm-two button,.hn-two button{flex:1;min-height:48px;border-radius:99px;font:600 15px var(--display)}
 .sm-two [hidden]{display:none}
-body.trained-today #homeWeek{display:none}
-.home-next.is-done{background:#3ddc97;color:#0d0e12}
-.home-next.is-done .hn-pills span{background:rgb(13 14 18/.14)}
-.hn-two{margin-top:12px}.hn-two button{border:0;background:#0d0e12;color:#f3f4f7;cursor:pointer}
-.home-mini{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:12px 12px 12px 16px;border-radius:20px;background:var(--panel)}
-.home-mini div{min-width:0}.home-mini small{display:block;color:var(--muted);font:14px var(--display)}.home-mini b{font:600 17px var(--display);overflow-wrap:anywhere}
-.home-mini button{flex:none;min-height:46px;padding:0 18px;border:0;border-radius:99px;background:var(--panel2);color:var(--ink);font:600 15px var(--display);cursor:pointer}
+.hn-two{margin-top:14px}.hn-two button{border:0;background:rgb(13 14 18/.16);color:#0d0e12;cursor:pointer}.hn-two button:first-child{background:#0d0e12;color:#3ddc97}
+
+/* --- Inicio en lista: una pregunta, tus rutinas con «Empezar» y «Crear rutina» --- */
+.home-title{margin:22px 0 12px;font:700 27px/1.12 var(--display);letter-spacing:-.01em}
+.home-sub{margin:-4px 0 16px;color:var(--muted);font:16px/1.4 var(--display)}
+.home-row{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;margin-bottom:8px;padding:10px 10px 10px 16px;border:2px solid transparent;border-radius:18px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.home-row:active{transform:scale(.985)}
+.hr-txt{flex:1;min-width:0}.hr-txt>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hr-txt em{color:var(--hot);font:600 13px/1.4 var(--display)}
+.hr-txt b{font:600 17px/1.35 var(--display)}
+.hr-txt small{color:var(--muted);font:13px/1.4 var(--display)}
+.home-pill{flex:none;display:grid;place-items:center;min-height:var(--tap);padding:0 16px;border:0;border-radius:99px;background:var(--panel2);color:var(--ink);font:600 15px var(--display);cursor:pointer}
+.home-row.is-due{flex-wrap:wrap;padding:14px 14px 14px 16px;border-color:var(--hot)}
+.is-due .hr-txt{flex-basis:100%}.is-due .hr-txt b{font-size:25px;line-height:1.2}
+.is-due .home-pill{flex:1;min-height:52px;background:var(--hot);color:var(--on-hot);font-size:17px}
+.home-row.is-new{border-color:var(--ok)}.is-new .hr-txt em{color:var(--ok)}
+.home-lh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 10px}
+.home-lh h2{margin:0;font:600 19px var(--display)}
+.home-new{flex:none;min-height:46px;padding:0 16px;border:2px dashed var(--hot);border-radius:99px;background:none;color:var(--hot);font:600 15px var(--display);cursor:pointer}
+.home-more{display:block;width:100%;min-height:var(--tap);padding:0;border:0;background:none;color:var(--muted);font:500 15px var(--display);cursor:pointer}
+.home-more[hidden]{display:none}.home-more:disabled{opacity:.4;cursor:default}
+.home-past{display:flex;align-items:center;gap:10px;margin-top:16px;padding:8px 8px 8px 14px;border-radius:16px;background:color-mix(in srgb,var(--hot) 16%,var(--bg));font:14px var(--display)}
+.home-past span{flex:1}
+body.on-home .past-banner{display:none}
+.home-done{margin-top:18px;padding:16px;border-radius:24px;background:#3ddc97;color:#0d0e12}
+.home-done p{margin:0;font:500 14px var(--display)}.home-done h1{margin:0 0 2px;font:700 27px/1.15 var(--display);overflow-wrap:anywhere}
+.hp-note{margin-top:2px;color:var(--muted);font:14px var(--display)}
+#strengthPoster:not(:empty){margin-bottom:18px}
+.cal-heat{margin:0 0 26px}
+
+/* --- Crear una rutina: nombre y después movimientos, a pantalla completa --- */
+.create{position:fixed;inset:0 auto auto 0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
+.cr-box{display:flex;flex-direction:column;width:min(560px,100%);height:100%;margin:auto}
+.cr-head{display:flex;align-items:center;justify-content:space-between;padding:12px 17px 0;color:var(--muted);font:14px var(--display)}
+.cr-head button{min-height:var(--tap);padding:0 14px 0 0;border:0;background:none;color:inherit;font:500 16px var(--display);cursor:pointer}
+.cr-main{flex:1;min-height:0;overflow-y:auto;padding:16px 17px 20px}
+.cr-main h1{margin:0 0 14px;font:700 27px/1.12 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere}.cr-main h1:focus{outline:none}
+#crNameInput,#crFind{width:100%;min-height:56px;padding:0 16px;border:2px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);font:16px var(--display)}
+#crNameInput{font-size:22px;font-weight:600}#crNameInput:focus,#crFind:focus{outline:none;border-color:var(--hot)}
+.cr-dup{margin:10px 2px 0;font:14px var(--display)}.cr-dup:empty{display:none}
+.cr-lab{display:block;margin:18px 0 8px;color:var(--muted);font:14px var(--display)}
+.cr-chips{display:flex;flex-wrap:wrap;gap:8px}#crSug{margin-top:10px}
+.cr-chips button{min-height:var(--tap);padding:0 14px;border:1px solid var(--line);border-radius:99px;background:var(--panel);color:var(--ink);font:500 15px var(--display);cursor:pointer}
+.cr-mv{margin-bottom:8px;padding:8px 6px 12px 16px;border-radius:18px;background:var(--panel)}.cr-mv>div{display:flex;align-items:center}
+.cr-mv b{flex:1;min-width:0;font:600 16px var(--display);overflow-wrap:anywhere}
+.cr-x{width:var(--tap);height:var(--tap);border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer}
+.cr-n{flex-wrap:wrap;gap:8px 14px}
+.cr-stp{display:flex;align-items:center;gap:2px;color:var(--muted);font:14px var(--display)}.cr-stp i{margin-left:4px;font-style:normal}
+.cr-stp button{width:var(--tap);height:var(--tap);border:0;border-radius:50%;background:var(--panel2);color:var(--ink);font:600 20px var(--display);cursor:pointer}
+.cr-stp input{width:36px;min-height:var(--tap);padding:0;border:0;background:none;color:var(--ink);font:700 18px var(--display);text-align:center;appearance:textfield;-moz-appearance:textfield}
+.cr-stp input::-webkit-inner-spin-button{appearance:none;margin:0}
+.cr-foot{padding:10px 17px calc(14px + var(--safe-b));border-top:1px solid var(--line)}

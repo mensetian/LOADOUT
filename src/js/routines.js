@@ -222,7 +222,129 @@ async function saveEditor() {
   showToast(t('routines.savedToast', { name })); // antes se cerraba sin decir nada
 }
 
-document.querySelector('#newRoutine')?.addEventListener('click', () => openEditor(''));
+// --- Crear una rutina --------------------------------------------------------
+// Un solo camino, se abra desde el inicio, la hoja de rutina o esta pestaña: el
+// nombre y después los movimientos. Queda guardada ahí mismo, sin tener que
+// terminar un entrenamiento. Lo que llevas a medias sigue si cierras sin guardar.
+let creating = { name: '', moves: [], step: 1 };
+const createDlg = () => document.querySelector('#createDlg');
+function openCreate() {
+  if (!creating.moves.length) creating = { name: '', moves: [], step: 1 };
+  createDlg().showModal(); fitCreate(); paintCreate();
+}
+// Series de tu última vez con ese movimiento y las reps que más repetiste (la
+// primera suele ser de calentamiento; en empate, la más tardía). Sin historia, 3 × 10.
+function usualReps(sets) {
+  const count = r => sets.filter(s => s.reps === r).length;
+  return sets.reduce((best, s) => !best || count(s.reps) >= count(best) ? s.reps : best, 0) || 10;
+}
+function newMove(name) {
+  const sets = getLastExercise(name)?.sets?.filter(s => s.reps) || [];
+  return { name, sets: sets.length || 3, reps: usualReps(sets) };
+}
+function planFromCreate(moves) { return moves.map(m => ({ name: m.name, sets: Array.from({ length: m.sets }, () => ({ reps: m.reps })) })); }
+function paintCreate() {
+  const one = creating.step === 1, el = id => document.querySelector(id);
+  el('#crBack').textContent = `‹ ${t(one ? 'create.close' : 'create.toName')}`;
+  el('#crStep').textContent = t('create.step', { n: creating.step });
+  el('#crTitle').textContent = one ? t('sheet.name') : creating.name;
+  el('#crName').hidden = !one; el('#crMoves').hidden = one; el('#crSave').hidden = one;
+  if (one) {
+    el('#crNameInput').value = creating.name;
+    el('#crIdeas').innerHTML = t('create.ideaList').split('|').filter(n => !knownRoutine(n)).map(n => `<button type="button">${escapeHtml(n)}</button>`).join('');
+    el('#crIdeasLab').hidden = !el('#crIdeas').innerHTML;
+    el('#crIdeas').querySelectorAll('button').forEach(b => b.onclick = () => { el('#crNameInput').value = b.textContent; paintCreateName(); el('#crOk').focus(); });
+    paintCreateName(); el('#crNameInput').focus();
+  } else { el('#crFind').value = ''; el('#crOk').textContent = t('create.saveGo'); paintCreateMoves(); el('#crTitle').focus(); }
+}
+// Si el nombre ya existe, el botón abre esa rutina en vez de duplicarla.
+function paintCreateName() {
+  const n = document.querySelector('#crNameInput').value.trim(), old = n && knownRoutine(n), ok = document.querySelector('#crOk');
+  creating.name = n; ok.disabled = !n;
+  ok.textContent = old ? t('sheet.open', { name: old.name }) : `${t('create.next')} ›`;
+  document.querySelector('#crDup').textContent = old ? t('sheet.exists') : '';
+}
+function paintCreateMoves() {
+  const root = document.querySelector('#crList'), none = !creating.moves.length;
+  const step = (m, k) => { const l = escapeHtml(`${t('create.' + k)}: ${m.name}`);
+    return `<span class="cr-stp"><button type="button" data-k="${k}" data-d="-1" aria-label="− ${l}">−</button><input type="number" inputmode="numeric" min="1" data-k="${k}" value="${m[k]}" aria-label="${l}"/><button type="button" data-k="${k}" data-d="1" aria-label="+ ${l}">+</button><i>${t('create.' + k)}</i></span>`; };
+  root.innerHTML = creating.moves.map(m => `<div class="cr-mv"><div><b>${escapeHtml(m.name)}</b><button type="button" class="cr-x" aria-label="${escapeHtml(`${t('exercise.remove')}: ${m.name}`)}">×</button></div><div class="cr-n">${step(m, 'sets')}${step(m, 'reps')}</div></div>`).join('');
+  root.querySelectorAll('.cr-mv').forEach((row, i) => {
+    const m = creating.moves[i], max = { sets: 20, reps: 999 };
+    row.querySelector('.cr-x').onclick = () => { creating.moves.splice(i, 1); paintCreateMoves(); document.querySelector('#crFind').focus({ preventScroll: true }); };
+    row.querySelectorAll('.cr-stp').forEach(s => {
+      const inp = s.querySelector('input'), k = inp.dataset.k;
+      const put = v => { m[k] = Math.min(max[k], Math.max(1, Math.round(v) || 1)); inp.value = m[k]; };
+      s.querySelectorAll('button').forEach(b => b.onclick = () => put(m[k] + Number(b.dataset.d)));
+      inp.onfocus = () => inp.select(); inp.onchange = () => put(num(inp.value));
+    });
+  });
+  document.querySelector('#crFindLab').textContent = t(none ? 'create.which' : 'create.another');
+  document.querySelector('#crOk').disabled = document.querySelector('#crSave').disabled = none;
+  paintCreateSug();
+}
+// Tus movimientos, los más hechos primero; lo escrito que no exista se puede crear.
+function paintCreateSug() {
+  const box = document.querySelector('#crSug'), q = document.querySelector('#crFind').value.trim(), has = n => creating.moves.some(m => exKey(m.name) === exKey(n));
+  const seen = new Map();
+  [...sessions.flatMap(s => s.exercises), ...templates.flatMap(p => p.exercises || [])].forEach(e => { const k = exKey(e.name || ''); if (!k) return;
+    const x = seen.get(k) || { name: moveName(k) || e.name.trim(), n: 0 }; x.n++; seen.set(k, x); });
+  const list = [...seen.values()].sort((a, b) => b.n - a.n).map(x => x.name).filter(n => !has(n) && n.toLowerCase().includes(q.toLowerCase())).slice(0, 8);
+  const isNew = q && !seen.has(exKey(q)) && !has(q);
+  box.innerHTML = list.map(n => `<button type="button" data-add="${escapeHtml(n)}">+ ${escapeHtml(n)}</button>`).join('')
+    + (isNew ? `<button type="button" data-add="${escapeHtml(q)}">+ ${escapeHtml(t('create.addNew', { name: q }))}</button>` : '');
+  box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addCreateMove(b.dataset.add));
+}
+function addCreateMove(name) {
+  creating.moves.push(newMove(capText(name.trim())));
+  const find = document.querySelector('#crFind'); find.value = '';
+  paintCreateMoves(); document.querySelector('#crList').lastElementChild.scrollIntoView({ block: 'nearest' });
+}
+// Enter en el buscador agrega: el que se llame igual, o el escrito como nuevo.
+function addTyped() {
+  const q = document.querySelector('#crFind').value.trim(); if (!q) return;
+  const b = [...document.querySelectorAll('#crSug [data-add]')], hit = b.find(x => exKey(x.dataset.add) === exKey(q)) || b.at(-1);
+  if (hit) addCreateMove(hit.dataset.add);
+}
+function trainRoutine(name) {
+  createDlg().close();
+  if (!document.querySelector('#sessionView').classList.contains('active')) document.querySelector('.tab[data-view="session"]').click();
+  return openRoutine(name);
+}
+function saveCreate(train) {
+  if (!creating.moves.length) return;
+  const { name, moves } = creating;
+  saveRoutinePlan(name, planFromCreate(moves));
+  creating = { name: '', moves: [], step: 1 };
+  createDlg().close(); syncChrome();
+  if (train) return trainRoutine(name);
+  showToast(t('routines.savedToast', { name }));
+}
+function backCreate() { if (creating.step === 2) { creating.step = 1; paintCreate(); } else createDlg().close(); }
+// El teclado del teléfono no encoge el diálogo: se ajusta al alto que queda visible.
+function fitCreate() {
+  const v = window.visualViewport, d = createDlg(); if (!v || !d.open) return;
+  d.style.height = `${v.height}px`; d.style.top = `${v.offsetTop}px`;
+}
+if (createDlg()) {
+  document.querySelector('#crForm').onsubmit = e => {
+    e.preventDefault();
+    if (creating.step === 2) { if (document.activeElement?.id === 'crFind') return addTyped(); if (document.activeElement?.type === 'number') return document.activeElement.blur(); return saveCreate(true); }
+    const n = capText(document.querySelector('#crNameInput').value.trim()), old = n && knownRoutine(n); if (!n) return;
+    if (old) { creating.name = ''; return trainRoutine(old.name); }
+    creating.name = n; creating.step = 2; paintCreate();
+  };
+  document.querySelector('#crNameInput').oninput = paintCreateName;
+  document.querySelector('#crFind').oninput = paintCreateSug;
+  document.querySelector('#crFind').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTyped(); } };
+  document.querySelector('#crSave').onclick = () => saveCreate(false);
+  document.querySelector('#crBack').onclick = backCreate;
+  // «Atrás» del teléfono y Esc: del paso 2 al nombre, y del nombre afuera.
+  createDlg().addEventListener('cancel', e => { if (creating.step === 2) { e.preventDefault(); backCreate(); } });
+  window.visualViewport?.addEventListener('resize', fitCreate); window.visualViewport?.addEventListener('scroll', fitCreate);
+}
+
+document.querySelector('#newRoutine')?.addEventListener('click', openCreate);
 document.querySelector('#reSave')?.addEventListener('click', saveEditor);
 document.querySelector('#reCancel')?.addEventListener('click', closeEditor);
 document.querySelector('#reClose')?.addEventListener('click', closeEditor);
