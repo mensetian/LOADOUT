@@ -1664,7 +1664,7 @@ function setSessionDate(key) {
   paintDateChip(); cards().forEach(updateLast); saveDraft();
 }
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Panel lateral en vivo (desktop) / resumen sobre "Finalizar" (móvil).
+// Panel lateral en vivo (desktop) / resumen al final de la lista (móvil), sobre "Finalizar".
 // ¿Corre el reloj? Hay series marcadas y la última fue hace menos de una hora.
 const clockRunning = () => { const ts = activeSession?._times; return !!ts?.length && Date.now() - Math.max(...ts) <= GAP_MS; };
 // Un tic por segundo: solo toca el número (repintar todo el panel cada segundo sobra).

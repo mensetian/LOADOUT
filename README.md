@@ -82,7 +82,8 @@ Decisiones de diseño que marcan el carácter del proyecto:
   repeticiones y con series parejas (máx. 1 rep de caída), y la última hace ≤ 3 semanas.
   No propone a cuánto: una etiqueta *↑ TOCA SUBIR LA CARGA* y un ↑ en las series de
   trabajo de ANT., que siguen mostrando lo de la última vez; el peso nuevo lo elegís vos. Nunca avisa dos subidas seguidas.
-- **Finalizar sesión** — guarda y abre el **resumen**: tu mayor logro (récord o, si no hubo,
+- **Finalizar sesión** — el botón está al final de la sesión, debajo de «Sesión en curso» (no va
+  fijo en pantalla: se tocaba por error). Guarda y abre el **resumen**: tu mayor logro (récord o, si no hubo,
   dónde más mejoraste), tiempo, series, kilos y cada movimiento contra la vez anterior. No se
   cierra solo. Ese día el inicio cambia el póster por una tarjeta verde con «Ver resumen».
 - **Retomar sesión** — desde el resumen, el inicio o el día del Calendario, para sesiones de
@@ -96,8 +97,9 @@ Decisiones de diseño que marcan el carácter del proyecto:
 - **Deshacer** — quitar un movimiento, o una serie con datos, muestra DESHACER por 5 s.
 
 ### Temporizador de descanso
-- Cajón al costado de la pantalla: tocá el número para iniciar o detener un descanso
-  manual; abrilo con ‹ para elegir otra duración (1:00–3:00).
+- Franja fija sobre el menú de abajo: delgada en reposo, más alta y con el número grande
+  mientras corre. Quieta, un toque inicia un descanso manual; corriendo, abre los ajustes
+  (±15 s, saltar u otra duración de 1:00 a 3:00).
 - **Arranca solo** al completar una serie: al tocar el nº o ANT., o al salir del campo
   de reps (o con "Listo" en el teclado). No arranca al corregir una serie ya hecha ni
   en un día pasado. Se apaga en AJUSTES → *Descanso automático*.
