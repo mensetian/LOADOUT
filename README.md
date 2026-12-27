@@ -97,8 +97,9 @@ Decisiones de diseño que marcan el carácter del proyecto:
 - **Deshacer** — quitar un movimiento, o una serie con datos, muestra DESHACER por 5 s.
 
 ### Temporizador de descanso
-- Franja fija sobre el menú de abajo: delgada en reposo, más alta y con el número grande
-  mientras corre. Quieta, un toque inicia un descanso manual; corriendo, abre los ajustes
+- Franja fija sobre el menú de abajo: delgada en reposo; corriendo es una pastilla que se
+  recarga en naranja, con el número grande, y al completarse queda verde unos segundos
+  («¡Dale!»), como el anillo de un movimiento terminado. Quieta, un toque inicia un descanso manual; corriendo, abre los ajustes
   (±15 s, saltar u otra duración de 1:00 a 3:00).
 - **Arranca solo** al completar una serie: al tocar el nº o ANT., o al salir del campo
   de reps (o con "Listo" en el teclado). No arranca al corregir una serie ya hecha ni

@@ -498,7 +498,7 @@ function syncChrome() {
   document.body.classList.toggle('is-cardio', captureMode==='cardio');
   if(!cards().length) renderHome();
   // La barra de abajo: en Entrenar fuerza con movimientos, o donde sea si corre un descanso.
-  const running=document.body.classList.contains('rest-running');
+  const running=['rest-running','rest-done'].some(c=>document.body.classList.contains(c));
   document.body.classList.toggle('has-restbar', !editingSession && (running || (document.body.classList.contains('on-capture') && cards().length>0)));
 }
 // Cargar una plantilla llena la sesión con sus movimientos colapsados y sus
@@ -2652,17 +2652,19 @@ addEventListener('resize', () => { clearTimeout(stairsT); stairsT = setTimeout((
 // --- Temporizador de descanso ---
 let restInterval=null, restTimeout=null, restTick=null, restEnds=0, restTotal=0, restDuration=Number(localStorage.getItem('loadout-rest-default'))||90;
 function fmtRest(s){s=Math.max(0,s);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
-// Cuánto queda lleno el fondo de la barra (1 = recién arrancado, 0 = terminado).
+// Cuánto falta (1 = recién arrancado, 0 = terminado): la barra se llena con el resto.
 function restFill(left,total){ return total>0 ? Math.min(1,Math.max(0,left/total)) : 0; }
 function startRest(seconds=restDuration){
   restDuration=seconds; restTotal=seconds; restEnds=Date.now()+seconds*1000; clearInterval(restInterval);
+  setReady(false); restBeat=0;
   $('#restTimer').classList.add('is-running'); document.body.classList.add('rest-running');
   // Pide permiso de notificaciones la primera vez: es el único aviso fiable
   // cuando la app queda en segundo plano.
   if('Notification' in window && Notification.permission==='default'){ try{ Notification.requestPermission(); }catch{} }
   restTick=()=>{const left=Math.round((restEnds-Date.now())/1000); showRest(fmtRest(left));
     $('#restMain').style.setProperty('--p',restFill((restEnds-Date.now())/1000,restTotal));
-    if(left<=0){stopRest(); beep(); if(navigator.vibrate && localStorage.getItem('loadout-vibrate')!=='off')navigator.vibrate([200,100,200]);
+    if(left>0&&left<=5&&left!==restBeat){ restBeat=left; popRest(1.16); }
+    if(left<=0){stopRest(true); beep(); if(navigator.vibrate && localStorage.getItem('loadout-vibrate')!=='off')navigator.vibrate([200,100,200]);
       if(document.hidden) notifyRestDone();}};
   restTick(); restInterval=setInterval(restTick,250);
   // En segundo plano el navegador espacia los intervalos, pero un timeout único
@@ -2678,6 +2680,14 @@ function adjustRest(delta){
   clearTimeout(restTimeout); restTimeout=setTimeout(()=>{ if(restInterval&&restTick) restTick(); }, restEnds-Date.now()+80);
   restTick();
 }
+// Al llegar a cero la barra queda llena y en verde un momento («¡Dale!») antes de volver al
+// reposo. Solo si el descanso se cumplió: al saltarlo o finalizar no se muestra.
+const READY_MS=2600; let readyTimeout=null, restBeat=0;
+function setReady(on){
+  clearTimeout(readyTimeout); readyTimeout=on?setTimeout(()=>stopRest(),READY_MS):null;
+  document.body.classList.toggle('rest-done',on);
+}
+function popRest(k){ if(!reducedMotion()) $$('.rm-time').forEach(e=>e.animate([{transform:`scale(${k})`},{transform:'none'}],{duration:380,easing:'cubic-bezier(.2,1.6,.4,1)'})); }
 function toggleRestPanel(open){
   const p=$('#restPanel'), next=open ?? p.hidden;
   p.hidden=!next; $('#restMain').setAttribute('aria-expanded',String(next));
@@ -2743,11 +2753,15 @@ document.addEventListener('visibilitychange',()=>{
   else { releaseAwake(); if(restTick) restTick(); }
 });
 // El contador queda fijo: al detener vuelve al estado en reposo mostrando la duración elegida.
-function stopRest(){clearInterval(restInterval);restInterval=null;clearTimeout(restTimeout);restTimeout=null;releaseAwake();$('#restTimer').classList.remove('is-running');document.body.classList.remove('rest-running');$('#restMain').style.setProperty('--p',0);toggleRestPanel(false);showRest(fmtRest(restDuration));syncChrome();}
+function stopRest(ready=false){clearInterval(restInterval);restInterval=null;clearTimeout(restTimeout);restTimeout=null;releaseAwake();$('#restTimer').classList.remove('is-running');document.body.classList.remove('rest-running');$('#restMain').style.setProperty('--p',0);toggleRestPanel(false);setReady(ready);showRest(ready?t('rest.go'):fmtRest(restDuration));if(ready)popRest(1.35);syncChrome();}
 // Quieto lleva ▸: tocar la barra lo arranca.
-function showRest(txt){$('#restDisplay').textContent=$('#restTimer').classList.contains('is-running')?txt:`▸ ${txt}`;
+function showRest(txt){
+  const run=$('#restTimer').classList.contains('is-running'), ready=document.body.classList.contains('rest-done');
+  // Dos copias: la clara va sobre lo vacío y la oscura, recortada, sobre lo que ya se llenó.
+  $$('.rm-time').forEach(e=>{ e.textContent=run||ready?txt:`▸ ${txt}`; });
+  $$('.rm-label').forEach(e=>{ e.dataset.i18n=run?'rest.charging':ready?'rest.ready':'rest.label'; e.textContent=t(e.dataset.i18n); });
   // Que la etiqueta diga qué hará el toque; en data-i18n-aria sobrevive al cambio de idioma.
-  const b=$('#restMain'); if(b){ b.dataset.i18nAria=restInterval?'rest.running':'rest.start'; b.setAttribute('aria-label',t(b.dataset.i18nAria)); }}
+  const b=$('#restMain'); if(b){ b.dataset.i18nAria=run?'rest.running':'rest.start'; b.setAttribute('aria-label',t(b.dataset.i18nAria)); }}
 // Un solo AudioContext, creado en el toque que inicia el descanso: uno nuevo al
 // vencer el timer en segundo plano nace suspendido y el pitido sale mudo — de ahí
 // venía el "a veces suena, a veces no".
